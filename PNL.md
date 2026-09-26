@@ -7,7 +7,7 @@ and settlement records and is reproducible with:
 python scripts/export_history.py && python scripts/pnl.py
 ```
 
-**Last updated:** 26 September 2026 · **Cycles completed:** 1
+**Last updated:** 26 September 2026 · **Cycles completed:** 1 · **Open:** cycle 2
 
 ---
 
@@ -16,22 +16,33 @@ python scripts/export_history.py && python scripts/pnl.py
 | | |
 |---|---|
 | Starting capital | $85.00 |
-| **Current balance** | **$103.66** |
-| **Realised P&L** | **+$18.65** |
+| **Realised P&L (cycle 1)** | **+$18.65** |
 | Return on starting capital | **+21.9%** |
 | Return on capital deployed | **+34.2%** |
-| Open positions | 0 |
-| Unrealised P&L | $0.00 |
+| Cash | $24.33 |
+| Open positions (cycle 2) | 6, cost $75.11 + $4.22 fees |
+| Unrealised P&L | not marked — see note |
+| Account equity at cost | $99.44 |
+
+Cycle-2 positions are **not marked to market here.** Both underlyings are closed
+over the weekend, and cycle 1 demonstrated that interim marks on these books
+swing ±$76 on quote noise while the three marking conventions disagreed by $99
+simultaneously. They are carried at cost until settlement. See
+[Marking history](#marking-history-why-interim-valuations-were-unreliable).
 
 Balance reconciliation, independent of any position-level arithmetic:
 
 ```
-$85.00  starting
--$54.62  premium paid
- -$1.72  fees
-+$75.00  settlement payouts
+ $85.00  starting
+-$54.62  cycle 1 premium
+ -$1.72  cycle 1 fees
++$75.00  cycle 1 settlement payouts
 --------
-$103.66  ✓ matches API balance
+$103.66  end of cycle 1  ✓ matched API balance
+-$75.11  cycle 2 premium
+ -$4.22  cycle 2 fees
+--------
+ $24.33  ✓ matches API balance now
 ```
 
 ---
@@ -95,6 +106,25 @@ $3.56 deployed (**5.5%**), and the USDCHF entries paid $0.85 on $20.01 (**4.2%**
 Maker-first execution is worth real money at this account size. The two GBPUSD
 maker fills each cost **$0.00** on ~$10 of premium.
 
+**Cycle 2 update — fees rose to 5.6% of deployed** ($4.22 on $75.11), because
+every fill was taker. The relationship is arithmetic:
+
+```
+fee / premium = 0.07 * (1 - p)
+```
+
+| Entry price | Fee as % of premium |
+|---|---|
+| 10c | **6.3%** |
+| 15c | 6.0% |
+| 33c | 4.7% |
+| 90c | 0.7% |
+
+So the cheap out-of-the-money binaries this strategy targets *for* their payoff
+asymmetry are exactly the ones carrying the heaviest proportional fee drag. At a
+10c entry, fees consume 6.3% of premium before any view is expressed — which
+raises the breakeven hit rate by roughly the same proportion.
+
 ---
 
 ## Position-size vs outcome
@@ -148,9 +178,32 @@ number.
 
 ---
 
+## Cycle 2 — expiry 28 September 2026 (OPEN)
+
+| Position | Side | Qty | Entry | Cost | Fees | Max payout |
+|---|---|---|---|---|---|---|
+| EURUSD 1.13600–1.13799 | YES | 100 | 10.0c | $10.00 | $0.63 | $100 |
+| EURUSD 1.14000–1.14199 | YES | 100 | 12.0c | $12.00 | $0.74 | $100 |
+| UST10Y ≥5.18% | NO | 76 | 26.0c | $19.76 | $1.02 | $76 |
+| UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | $0.45 | $50 |
+| UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | $0.70 | $45 |
+| UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | $0.69 | $100 |
+| **Total** | | **471** | | **$75.11** | **$4.22** | **$471** |
+
+**Risk concentration:** the four rates legs are **71% of deployed capital on one
+directional view** (yields fall by Monday). They are nested within each tenor and
+the two tenors are strongly correlated, so they do not diversify each other. The
+two EUR/USD legs are mutually exclusive — at most one can pay.
+
+**Fees ran at 5.6% of deployed**, up from 3.1% in cycle 1, because every fill was
+taker. See [Fee analysis](#fee-analysis).
+
 ## Cumulative record
 
 | Cycle | Expiry | Deployed | Payout | Fees | Net | Hit rate | Balance after |
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-09-25 | $54.62 | $75.00 | $1.72 | **+$18.65** | 3/8 (38%) | **$103.66** |
-| **Total** | | **$54.62** | **$75.00** | **$1.72** | **+$18.65** | **3/8 (38%)** | **$103.66** |
+| 2 | 2026-09-28 | $75.11 | *open* | $4.22 | *open* | *open* | — |
+| **Realised total** | | **$54.62** | **$75.00** | **$1.72** | **+$18.65** | **3/8 (38%)** | — |
+
+Cash $24.33 + $75.11 of open positions at cost = **$99.44 equity at cost basis**.

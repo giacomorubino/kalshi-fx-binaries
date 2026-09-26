@@ -18,13 +18,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from kalshi_client import Kalshi  # noqa: E402
 
-PAIRS = {"KXUSDCHFAW": "USDCHF", "KXGBPUSDAW": "GBPUSD",
-         "KXUSDBRLAW": "USDBRL", "KXUSDSEKAW": "USDSEK"}
+# Labelling lives in pnl.py so there is ONE implementation. Ticker strike
+# conventions differ by product (range tickers name the bucket centre, rates
+# tickers sit a tick below the stated strike), so both scripts read the
+# exchange's own subtitle from data/markets.csv.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pnl import label, load_market_labels  # noqa: E402
 
-
-def label(t):
-    series, _, strike = t.split("-")
-    return f"{PAIRS.get(series, series)} >{float(strike):g}"
+load_market_labels()
 
 
 def sweep(ladder, qty):
@@ -55,7 +56,7 @@ def main():
         return
 
     print()
-    hdr = f"{'position':<15}{'sd':<4}{'qty':>8}{'avg':>7}{'cost':>8}" \
+    hdr = f"{'position':<26}{'sd':<4}{'qty':>8}{'avg':>7}{'cost':>8}" \
           f"{'bid':>6}{'ask':>6}{'wide':>6}{'exit$':>9}{'unreal':>9}"
     print(hdr)
     print("-" * len(hdr))
@@ -89,12 +90,12 @@ def main():
         elif rump > 0:
             flag = f" *{rump:g} unsellable"
 
-        print(f"{label(t):<15}{side:<4}{n:>8.2f}{cost / n * 100:>6.1f}c"
+        print(f"{label(t):<26}{side:<4}{n:>8.2f}{cost / n * 100:>6.1f}c"
               f"{cost:>8.2f}{bid:>6.2f}{ask:>6.2f}{(ask - bid) * 100:>5.0f}c"
               f"{proceeds:>9.2f}{proceeds - cost:>+9.2f}{flag}")
 
     print("-" * len(hdr))
-    print(f"{'TOTAL':<15}{'':<4}{'':>8}{'':>7}{tc:>8.2f}{'':>6}{'':>6}{'':>6}"
+    print(f"{'TOTAL':<26}{'':<4}{'':>8}{'':>7}{tc:>8.2f}{'':>6}{'':>6}{'':>6}"
           f"{tb:>9.2f}{tb - tc:>+9.2f}")
     print()
     print(f"equity (cash + bid-mark) : ${cash + tb:.2f}")

@@ -22,18 +22,21 @@ python scripts/scan.py --help      # scan a live ladder against fair value
 | | |
 |---|---|
 | **Starting capital** | $85.00 |
-| **Current balance** | **$103.66** |
 | **Realised P&L** | **+$18.65 (+21.9%)** |
-| Capital deployed | $54.62 |
 | Return on deployed capital | +34.2% |
 | Settlement cycles completed | 1 (25 Sep 2026) |
 | Positions settled | 8 — **3 win / 5 loss (38% hit rate)** |
-| Fees paid | $1.72 (3.1% of deployed) |
-| Open positions | 0 |
+| Cash | $24.33 |
+| **Open positions** | **6, cost $75.11** (cycle 2, settles 28 Sep) |
+| Equity at cost basis | $99.44 |
+| Fees paid to date | $5.94 (4.6% of $129.73 deployed) |
 
-Profitable at a 38% hit rate because the winners were bought at 13–16c and pay
-$1. Position-level detail is in [`PNL.md`](PNL.md); every individual order,
-including the ones that never filled, is in [`TRADE_LOG.md`](TRADE_LOG.md).
+Cycle 1 was profitable at a 38% hit rate because the winners were bought at
+13–16c and pay $1. Cycle 2 is open across EUR/USD range buckets and US Treasury
+yield thresholds and is **carried at cost, not marked** — interim marks on these
+books proved worthless (see [Marking](PNL.md#marking-history-why-interim-valuations-were-unreliable)).
+Position-level detail is in [`PNL.md`](PNL.md); every individual order, including
+the ones that never filled, is in [`TRADE_LOG.md`](TRADE_LOG.md).
 
 ## Repository layout
 

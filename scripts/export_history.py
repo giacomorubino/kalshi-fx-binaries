@@ -24,6 +24,8 @@ SETTLE_COLS = ["settled_time", "ticker", "market_result", "yes_count_fp",
                "no_count_fp", "revenue", "fee_cost",
                "yes_total_cost_dollars", "no_total_cost_dollars"]
 
+MARKET_COLS = ["ticker", "series_ticker", "yes_sub_title", "close_time", "status"]
+
 
 def dump(rows, cols, path):
     DATA.mkdir(exist_ok=True)
@@ -44,6 +46,21 @@ def main():
     settles = k.call("GET", "/trade-api/v2/portfolio/settlements")[1]["settlements"]
     settles = sorted(settles, key=lambda x: (x["settled_time"], x["ticker"]))
     dump(settles, SETTLE_COLS, DATA / "settlements.csv")
+
+    # Store the exchange's own label for every ticker we have touched.
+    # Ticker strike conventions differ by product -- a range bucket's ticker
+    # names its CENTRE (B1.137 is 1.13600-1.13799) and a rates threshold sits
+    # one tick below its stated strike (T5.17 is "5.18% or above") -- so the
+    # subtitle is the only reliable label. Settled markets still return one.
+    tickers = sorted({r["ticker"] for r in fills} | {r["ticker"] for r in settles})
+    markets = []
+    for t in tickers:
+        sc, d = k.call("GET", f"/trade-api/v2/markets/{t}")
+        if sc == 200 and isinstance(d, dict) and d.get("market"):
+            markets.append(d["market"])
+        else:
+            print(f"  WARNING: no market record for {t} (http {sc})")
+    dump(markets, MARKET_COLS, DATA / "markets.csv")
 
     bal = k.balance()
     print(f"  cash ${bal['balance_dollars']}  "

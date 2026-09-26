@@ -15,14 +15,39 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parent.parent / "data"
 STARTING_CAPITAL = 85.00
 
-# Human labels for tickers. KX<PAIR>AW-<YYMMMDD>-<strike>
-PAIRS = {"KXUSDCHFAW": "USDCHF", "KXGBPUSDAW": "GBPUSD",
-         "KXUSDBRLAW": "USDBRL", "KXUSDSEKAW": "USDSEK"}
+# Human labels. Preferred source is the exchange's own subtitle, captured in
+# data/markets.csv by export_history.py, because ticker strike conventions are
+# NOT uniform across products:
+#   FX above/below  KXUSDCHFAW-26SEP25-0.8250  -> "Above 0.825"        (ticker = strike)
+#   FX range        KXEURUSD-26SEP2810-B1.137  -> "1.13600 to 1.13799" (ticker = centre)
+#   rates threshold KXUST10AD-26SEP28-T5.17    -> "5.18% or above"     (ticker = strike - 1 tick)
+# Parsing the ticker instead silently mislabels two of those three.
+SERIES_NAME = {"KXUSDCHFAW": "USDCHF", "KXGBPUSDAW": "GBPUSD",
+               "KXUSDBRLAW": "USDBRL", "KXUSDSEKAW": "USDSEK",
+               "KXUSDMXNAW": "USDMXN", "KXEURUSDAW": "EURUSD",
+               "KXEURUSD": "EURUSD", "KXUST10AD": "UST10Y", "KXUST5AD": "UST5Y"}
+
+_SUBTITLES = {}
+
+
+def load_market_labels():
+    """Populate the ticker -> subtitle map, if markets.csv has been exported."""
+    path = DATA / "markets.csv"
+    if not path.exists():
+        return
+    with open(path, newline="", encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            _SUBTITLES[r["ticker"]] = (r.get("series_ticker", ""),
+                                       r.get("yes_sub_title", ""))
 
 
 def label(ticker):
-    series, _, strike = ticker.split("-")
-    return f"{PAIRS.get(series, series)} >{float(strike):g}"
+    series, sub = _SUBTITLES.get(ticker, ("", ""))
+    name = SERIES_NAME.get(series or ticker.split("-")[0], ticker.split("-")[0])
+    if sub:
+        sub = sub.replace(" to ", "-").replace(" or above", "+")
+        return f"{name} {sub}"
+    return f"{name} {ticker.split('-')[-1]}"   # fallback: raw ticker field
 
 
 def cycle_of(ticker):
@@ -37,6 +62,7 @@ def read(name):
 
 def build():
     """Aggregate fills into positions, then join settlement outcomes onto them."""
+    load_market_labels()
     pos = defaultdict(lambda: {"qty": 0.0, "cost": 0.0, "fees": 0.0,
                                "side": None, "taker_fills": 0, "maker_fills": 0})
     for f in read("fills.csv"):
@@ -118,14 +144,24 @@ def main():
     if open_:
         print(f"\nopen positions    : {len(open_)} (not yet settled, excluded above)")
         for p in open_:
-            print(f"   {p['label']:<15} {p['side']:<3} {p['qty']:g} @ {p['avg'] * 100:.1f}c "
+            print(f"   {p['label']:<26} {p['side']:<3} {p['qty']:>6g} @ {p['avg'] * 100:>5.1f}c "
                   f"cost ${p['cost']:.2f}")
 
-    # fee efficiency: maker fills are free, taker fills are not
+    # Fee efficiency: maker fills are free, taker fills are not. Scoped across
+    # ALL fills (open positions included) and broken out, so it is not silently
+    # mixed with the settled-only P&L above.
     tk = sum(p["taker_fills"] for p in pos.values())
     mk = sum(p["maker_fills"] for p in pos.values())
-    print(f"\nfill mix          : {tk} taker / {mk} maker  "
-          f"(fees ${tf:.2f} = {tf / tc * 100:.1f}% of deployed)")
+    all_cost = sum(p["cost"] for p in pos.values())
+    all_fees = sum(p["fees"] for p in pos.values())
+    print(f"\nall fills         : {tk} taker / {mk} maker over {len(pos)} positions")
+    print(f"total deployed    : ${all_cost:.2f}  fees ${all_fees:.2f} "
+          f"({all_fees / all_cost * 100:.1f}%)")
+    print(f"  settled         : ${tc:.2f}  fees ${tf:.2f} ({tf / tc * 100:.1f}%)")
+    if open_:
+        oc = sum(p["cost"] for p in open_)
+        of = sum(p["fees"] for p in open_)
+        print(f"  open            : ${oc:.2f}  fees ${of:.2f} ({of / oc * 100:.1f}%)")
 
 
 if __name__ == "__main__":
