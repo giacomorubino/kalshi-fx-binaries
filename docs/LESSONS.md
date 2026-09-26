@@ -166,8 +166,10 @@ verifiable against exchange records. It is also **not evidence of edge.**
   **37.5%**. On 8 observations that difference is well inside noise.
 - 88% of the best position never filled — so even the realised return is
   substantially a function of which orders happened to be hit, not of selection.
-- The directional thesis is undocumented, so there is nothing to validate against
-  outcomes even in principle.
+- The thesis is now documented ([`../THESIS.md`](../THESIS.md)) and a pricer
+  exists, but **no per-trade fair value was logged during this cycle**, so
+  predicted probability cannot be compared against realised outcome. Logging it
+  is the first change for cycle 2.
 
 What this cycle does establish: the execution mechanics work, the API integration
 is correct, settlement reconciles to the cent, and the operational risks (fees,

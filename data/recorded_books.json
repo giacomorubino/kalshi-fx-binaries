@@ -1,0 +1,58 @@
+{
+  "_comment": "Order books captured live from Kalshi during cycle 1, used to demonstrate the staleness detectors offline when no markets are open. Prices are YES bids in dollars; 'yes_ask' derived as 1 - best_no_bid. Captured timestamps are UTC.",
+
+  "USDSEK_2026-09-25T14:34Z": {
+    "series": "KXUSDSEKAW",
+    "note": "Post-London-open on settlement day. ~20 consecutive strikes quoted at an identical 0.89 ask, with YES bids oscillating non-monotonically between 1c and 74c. Zero-vol quoting plus stale orders.",
+    "rungs": [
+      [9.7770, 0.18], [9.7790, 0.00], [9.7810, 0.00], [9.7830, 0.00],
+      [9.7850, 0.00], [9.7870, 0.00], [9.7890, 0.02], [9.7910, 0.74],
+      [9.7930, 0.01], [9.7950, 0.00], [9.7970, 0.01], [9.7990, 0.01],
+      [9.8010, 0.19], [9.8030, 0.25], [9.8050, 0.19], [9.8070, 0.01],
+      [9.8090, 0.01], [9.8110, 0.01], [9.8130, 0.18], [9.8150, 0.01],
+      [9.8170, 0.01], [9.8190, 0.01], [9.8210, 0.18], [9.8230, 0.01],
+      [9.8250, 0.01], [9.8270, 0.01], [9.8290, 0.01], [9.8310, 0.01],
+      [9.8330, 0.01], [9.8350, 0.01], [9.8370, 0.19], [9.8390, 0.26],
+      [9.8410, 0.21]
+    ]
+  },
+
+  "USDBRL_2026-09-25T14:34Z": {
+    "series": "KXUSDBRLAW",
+    "note": "Every one of 20 strikes quoted 0.00 bid / 1.00 ask - an entirely absent two-sided market. Mid-marking such a ladder yields a meaningless 50c per strike.",
+    "rungs": [
+      [5.0870, 0.00], [5.0890, 0.00], [5.0910, 0.00], [5.0930, 0.01],
+      [5.0950, 0.01], [5.0970, 0.02], [5.0990, 0.02], [5.1010, 0.00],
+      [5.1030, 0.00], [5.1050, 0.00], [5.1070, 0.00], [5.1090, 0.00],
+      [5.1110, 0.00], [5.1130, 0.00], [5.1150, 0.00], [5.1170, 0.00],
+      [5.1190, 0.00], [5.1210, 0.00], [5.1230, 0.00], [5.1250, 0.00]
+    ]
+  },
+
+  "GBPUSD_2026-09-23T02:47Z": {
+    "series": "KXGBPUSDAW",
+    "note": "Two impossible orderings: >1.331 bid 41c against >1.329 bid only 12c, and >1.337 bid 4c against >1.335 bid 2c. Being above a LOWER strike is strictly more likely, so a higher strike cannot carry a higher bid. Identifies stale one-sided orders left after spot moved.",
+    "rungs": [
+      [1.3290, 0.12], [1.3310, 0.41], [1.3330, 0.20], [1.3350, 0.02],
+      [1.3370, 0.04], [1.3390, 0.03], [1.3410, 0.01]
+    ]
+  },
+
+  "GBPUSD_2026-09-25T14:34Z": {
+    "series": "KXGBPUSDAW",
+    "note": "The same ladder on settlement day, by contrast: monotonically non-increasing with no impossible ordering, though it still contains a flat 2c run across three strikes. Included as the negative control - the violation detector should stay quiet here.",
+    "rungs": [
+      [1.3190, 0.30], [1.3210, 0.30], [1.3230, 0.19], [1.3250, 0.08],
+      [1.3270, 0.05], [1.3310, 0.02], [1.3330, 0.02], [1.3350, 0.02],
+      [1.3370, 0.01], [1.3390, 0.01]
+    ]
+  },
+
+  "USDBRL_2026-09-22T23:19Z": {
+    "series": "KXUSDBRLAW",
+    "note": "The book the barbell was traded into. Probability mass concentrated at current spot: NO above 5.091 available at 13c and YES above 5.101 at 16c, i.e. the market priced a ~71c chance of settling inside a single 1-pip window. Both sides cheap on either side of the cliff.",
+    "rungs": [
+      [5.0910, 0.87], [5.1010, 0.03]
+    ]
+  }
+}
