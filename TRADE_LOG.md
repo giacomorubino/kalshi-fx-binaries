@@ -1,0 +1,130 @@
+# Trade Log
+
+Complete chronological record of **every order placed**, including partial fills
+and orders that never filled. Cancelled and unfilled orders are recorded because
+the gap between intended and achieved size is the single most important fact in
+this cycle (see [`STRATEGY.md`](STRATEGY.md#known-execution-constraint-liquidity-not-direction)).
+
+All times UTC. Fills are reconciled against `data/fills.csv`, exported directly
+from the Kalshi API. Prices are in cents of a $1.00 contract.
+
+---
+
+## Cycle 1 — expiry Friday 25 September 2026, 21:00 UTC (5:00pm ET)
+
+Starting capital **$85.00**. All contracts settle on the pair's opening
+candlestick at 5:00pm ET.
+
+### Orders
+
+| # | Time (UTC) | Market | Side | Ordered | Limit | Filled | Fill px | Fee | Type | Outcome |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 22-09 03:19:17 | USDCHF >0.825 | NO | 52 | 19c | **52** | 14c | $0.4383 | taker | filled better than limit |
+| 2 | 22-09 03:19:35 | USDCHF >0.831 | NO | 25 | 40c | **25** | 39c | $0.4164 | taker | filled |
+| 3 | 22-09 ~03:24 | USDCHF >0.829 | NO | 33 | 30c | 0 | — | — | maker | cancelled, repriced to 34c |
+| 4 | 22-09 ~03:24 | USDCHF >0.825 | NO | 52 | 19c | **15.71** | 19c | $0.00 | maker | partial, 36.29 cancelled |
+| 5 | 22-09 ~03:24 | USDCHF >0.833 | NO | 25 | 40c | 0 | — | — | maker | cancelled 22-09 22:19 |
+| 6 | 22-09 ~03:34 | USDCHF >0.829 | NO | 33 | 34c | 0 | — | — | maker | cancelled 22-09 22:19 |
+| 7 | 22-09 06:57:57 | GBPUSD >1.337 | YES | 31 | 32c | **31** | 32c | $0.00 | maker | filled overnight, free |
+| 8 | 22-09 06:57:57 | GBPUSD >1.339 | YES | 38 | 26c | **38** | 26c | $0.00 | maker | filled overnight, free |
+| 9 | 22-09 ~03:43 | GBPUSD >1.341 | YES | 71 | 14c | 0 | — | — | maker | cancelled 22-09 23:14 |
+| 10 | 22-09 22:54 | USDSEK >9.807 | YES | 214 | 14c | 0 | — | — | maker | cancelled, repriced to 16c |
+| 11 | 22-09 22:56:39 | USDSEK >9.807 | YES | 187 | 16c | **25** | 16c | $0.2352 | taker | **only 25 available**; 162 cancelled |
+| 12 | 22-09 23:19:46 | USDBRL >5.091 | NO | 150 | 13c | **25** | 13c | $0.1980 | taker | barbell leg A |
+| 13 | 22-09 23:21:37 | USDBRL >5.101 | YES | 25 | 16c | **25** | 16c | $0.2352 | taker | barbell leg B — rebalance |
+| 14 | 22-09 ~23:21 | USDBRL >5.091 | NO | 124 | 13c | 0 | — | — | maker | cancelled 22-09 23:30 |
+| 15 | 22-09 ~23:21 | USDBRL >5.101 | YES | 124 | 13c | 0 | — | — | maker | cancelled 22-09 23:30 |
+| 16 | 23-09 02:47:59 | GBPUSD >1.335 | YES | 100 | 20c | **1** | 20c | $0.0112 | taker | **1 contract offered** |
+| 17 | 23-09 02:50:19 | GBPUSD >1.335 | YES | 99 | 21c | **16** | 21c | $0.1859 | taker | 83 cancelled |
+
+**Ordered: ~480 contracts. Filled: 253.71 (53%).**
+
+### Order-by-order notes
+
+**#1–2 — USDCHF entries (taker).** Both crossed the spread and filled below the
+stated limits. These were the only orders placed before any book analysis; both
+paid taker fees totalling $0.85, which is 4.2% of the $20.01 deployed on the
+pair. Expensive, and the reason maker-first became the default.
+
+**#3–6 — the abandoned USDCHF ladder.** Four maker bids placed inside the spread
+at 19c to 40c. USDCHF then moved sharply away; within 19 hours these bids sat
+**35c to 51c below the market** — dead orders that would only fill on a crash.
+All cancelled. Order #4 filled 15.71 of 52 as a maker at zero fee before drifting
+out of range, bringing the >0.825 position to 67.71 contracts at a 15.16c
+average.
+
+**#7–8 — GBPUSD (maker, free).** Placed inside the spread and filled overnight at
+the exact limit prices with **$0.00 in fees** — the clearest demonstration of the
+maker-first rule working. Both positions subsequently went to near-zero and
+expired worthless. Good execution, losing position: the two are independent.
+
+**#10–11 — USDSEK, the cycle's critical trade.** Intended size ~$30 (214
+contracts at 14c). At 14c nothing filled. Repriced to 16c to cross; **only 25
+contracts existed at or below 16c** and the fill stopped there. The remaining 162
+were cancelled. This position settled at $25.00 for **+519% on $4.00 deployed** —
+at the intended size it would have paid ~$214. Constraint was liquidity, not
+thesis.
+
+**#12–13 — the USDBRL barbell, and a legging failure.** Both legs were priced at
+13c to give a 26c pair cost. Leg A (#12) crossed and filled 25; leg B, sent 0.6
+seconds later, **did not fill** — the market maker lifted its quote from 13c to
+16c immediately after being hit on the sister strike. This left a naked 25-lot
+directional position rather than a hedged barbell.
+
+Resolved by paying the 16c offer (#13) to restore 25/25 balance. Cost of the
+legging failure: **3c per pair** (29c actual vs 26c intended). The correct trade
+— completing the structure rather than carrying unintended directional risk.
+
+**#14–15 — matched remainders.** 124 pairs left resting at 13c/13c, deliberately
+equal so any fill would preserve balance. Neither filled; the maker had repriced
+both strikes upward (asks 20c and 24c). Cancelled to avoid the risk of an uneven
+later fill re-breaking the structure.
+
+**#16–17 — GBPUSD >1.335, a bad entry.** A $20 order at 20c found **exactly one
+contract** offered; repricing to 21c took 16 more. Total filled: 17 of 100, for
+$3.56. The prevailing YES bid was 2c against a 20.94c average entry — i.e. this
+lifted a stale, isolated offer roughly ten times the standing bid. The strike sat
+0.002 below an existing position already marked at 4c, so this added to a thesis
+the market had already repriced to near-zero. **Recorded as a mistake**: see
+[`docs/LESSONS.md`](docs/LESSONS.md).
+
+### Resulting positions and settlement
+
+USDBRL settled **above 5.101**; USDCHF settled **above 0.825 but below 0.831**;
+GBPUSD settled **below 1.335**; USDSEK settled **above 9.807**.
+
+| Position | Side | Qty | Avg entry | Cost | Result | Payout | Fees | Net |
+|---|---|---|---|---|---|---|---|---|
+| USDSEK >9.807 | YES | 25 | 16.0c | $4.00 | **WIN** | $25.00 | $0.24 | **+$20.76** |
+| USDBRL >5.101 | YES | 25 | 16.0c | $4.00 | **WIN** | $25.00 | $0.24 | **+$20.76** |
+| USDCHF >0.831 | NO | 25 | 39.0c | $9.75 | **WIN** | $25.00 | $0.42 | **+$14.83** |
+| USDBRL >5.091 | NO | 25 | 13.0c | $3.25 | LOSS | $0.00 | $0.20 | −$3.45 |
+| GBPUSD >1.335 | YES | 17 | 20.9c | $3.56 | LOSS | $0.00 | $0.20 | −$3.76 |
+| GBPUSD >1.339 | YES | 38 | 26.0c | $9.88 | LOSS | $0.00 | $0.00 | −$9.88 |
+| GBPUSD >1.337 | YES | 31 | 32.0c | $9.92 | LOSS | $0.00 | $0.00 | −$9.92 |
+| USDCHF >0.825 | NO | 67.71 | 15.2c | $10.26 | LOSS | $0.00 | $0.44 | −$10.70 |
+| **Total** | | **253.71** | | **$54.62** | **3W / 5L** | **$75.00** | **$1.72** | **+$18.65** |
+
+Settlement timestamps: `2026-09-25T21:35:38Z` (USDSEK), `21:40:48Z` (USDCHF,
+GBPUSD), `21:40:58Z` (USDBRL).
+
+### Cycle outcome
+
+| | |
+|---|---|
+| Capital deployed | $54.62 |
+| Gross payout | $75.00 |
+| Fees | $1.72 |
+| **Realised P&L** | **+$18.65** |
+| Return on deployed capital | **+34.2%** |
+| Account | $85.00 → **$103.66** (**+21.9%**) |
+| Hit rate | 3 of 8 (38%) |
+
+Profitable at a sub-40% hit rate because average winning entry was 23.7c against
+a $1.00 payout. Full attribution in [`PNL.md`](PNL.md).
+
+---
+
+## Cycle 2 — not yet opened
+
+No open positions as of 26 September 2026. Balance $103.66.

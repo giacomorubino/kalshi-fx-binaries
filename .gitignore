@@ -1,0 +1,20 @@
+# ---- SECRETS: never commit ----
+*.key
+*.pem
+.env
+.env.local
+keys/
+secrets/
+
+# ---- python ----
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---- os / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
