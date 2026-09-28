@@ -283,11 +283,44 @@ asymmetry — carry the heaviest proportional fee drag.
 
 | | |
 |---|---|
-| Max payout (all nine win) | $664 |
-| Max loss | $98.56 + $5.02 fees |
-| Cash | $0.08 |
+| 14:00 UTC legs (5) | **settled, +$67.38** — see below |
+| 19:30 UTC legs (4 rates) | open, $53.11 cost, max payout $271 |
+| Cash | $115.08 |
 
 **No fair value was logged at entry for these trades either.** Prices were
 specified directly and the pricer was not run — vol inputs were not available.
 This is the second cycle without the data needed to validate the thesis; see
 [`THESIS.md`](THESIS.md#status-what-has-and-has-not-been-demonstrated).
+
+### Settlement — 14:00 UTC legs (EUR/USD and USD/JPY)
+
+EUR/USD opened **inside 1.13600–1.13799**. USD/JPY opened **above 156.499 but
+below 158.250** — clear of the 87c leg's loss zone, short of both tail buckets.
+
+| Position | Side | Qty | Cost | Result | Payout | Fees | Net |
+|---|---|---|---|---|---|---|---|
+| EURUSD 1.13600–1.13799 | YES | 100 | $10.00 | **WIN** | $100.00 | $0.63 | **+$89.37** |
+| EURUSD 1.14000–1.14199 | YES | 100 | $12.00 | LOSS | $0.00 | $0.74 | −$12.74 |
+| USDJPY 156.499 or below | NO | 15 | $13.05 | **WIN** | $15.00 | $0.12 | +$1.83 |
+| USDJPY 158.500–158.749 | YES | 138 | $6.40 | LOSS | $0.00 | $0.43 | −$6.83 |
+| USDJPY 158.250–158.499 | YES | 40 | $4.00 | LOSS | $0.00 | $0.25 | −$4.25 |
+| **Total** | | **393** | **$45.45** | **2W / 3L** | **$115.00** | **$2.17** | **+$67.38** |
+
+Settled `2026-09-28T14:01Z`. Cash **$0.08 → $115.08**, reconciling exactly.
+
+**What decided it.** One EUR/USD bucket bought at 10c paid $100 — a 10:1 payoff
+on the leg that carried the cycle. Its sister bucket, 0.004 higher, expired
+worthless; the two were mutually exclusive by construction, so exactly one could
+pay, and the modal 1.138–1.140 bucket between them (which paid neither) did not
+print. On USD/JPY the two tail buckets ($10.40 combined) lost and the 87c leg
+did its job: +$1.83 on $13.05, the low-variance ballast it was always going to
+be.
+
+**Against the pre-settlement scenario grid** (12 hours out, market-implied): this
+was the second-most-likely of twelve cells, tabulated at **+$69.55 on premium
+with 29.4% probability**. The modal cell (43%, −$30.45) did not occur. One
+observation; recorded because the grid was drawn before the outcome, not after.
+
+**Still open:** the four rates legs settle at 19:30 UTC. All four were marked at
+2.5–9.5c mid at 14:20 UTC against entries of 11–33c — the market prices each at
+a 3–10% chance of paying. Carried at cost ($53.11) until settlement.

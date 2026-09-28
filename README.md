@@ -22,19 +22,19 @@ python scripts/scan.py --help      # scan a live ladder against fair value
 | | |
 |---|---|
 | **Starting capital** | $85.00 |
-| **Realised P&L** | **+$18.65 (+21.9%)** |
-| Return on deployed capital | +34.2% |
-| Settlement cycles completed | 1 (25 Sep 2026) |
-| Positions settled | 8 — **3 win / 5 loss (38% hit rate)** |
-| Cash | $0.08 |
-| **Open positions** | **9, cost $98.56** (cycle 2, settles 28 Sep) |
-| Equity at cost basis | $98.64 |
+| **Realised P&L** | **+$86.04** on 13 settled positions |
+| Return on deployed capital (settled) | +86.0% |
+| Positions settled | 13 — **5 win / 8 loss (38% hit rate)** |
+| **Cash** | **$115.08** (+35.4% on start, and the floor) |
+| Open positions | 4 rates legs, cost $53.11, settle 28 Sep 19:30 UTC |
+| Equity at cost basis | $168.19 |
 | Fees paid to date | $6.74 (4.4% of $153.18 deployed) |
 
-Cycle 1 was profitable at a 38% hit rate because the winners were bought at
-13–16c and pay $1. Cycle 2 is open across EUR/USD and USD/JPY range buckets and US
-Treasury yield thresholds and is **carried at cost, not marked** — interim marks on these
-books proved worthless (see [Marking](PNL.md#marking-history-why-interim-valuations-were-unreliable)).
+Profitable at a 38% hit rate because the winners are bought at 4–16c and pay
+$1: in cycle 2 a single EUR/USD bucket bought at 10c returned $100. The four open
+rates legs are **carried at cost, not marked**, though at last read the market
+priced each at a 3–10% chance of paying — so treat $115.08 cash as the realistic
+account value, not $168.19 (see [Marking](PNL.md#marking-history-why-interim-valuations-were-unreliable)).
 Position-level detail is in [`PNL.md`](PNL.md); every individual order, including
 the ones that never filled, is in [`TRADE_LOG.md`](TRADE_LOG.md).
 

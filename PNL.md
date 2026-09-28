@@ -7,7 +7,7 @@ and settlement records and is reproducible with:
 python scripts/export_history.py && python scripts/pnl.py
 ```
 
-**Last updated:** 26 September 2026 · **Cycles completed:** 1 · **Open:** cycle 2
+**Last updated:** 28 September 2026 14:30 UTC · **Cycles completed:** 1 · **Cycle 2:** 5 of 9 settled, rates legs open
 
 ---
 
@@ -16,18 +16,21 @@ python scripts/export_history.py && python scripts/pnl.py
 | | |
 |---|---|
 | Starting capital | $85.00 |
-| **Realised P&L (cycle 1)** | **+$18.65** |
-| Return on starting capital | **+21.9%** |
-| Return on capital deployed | **+34.2%** |
-| Cash | $0.08 |
-| Open positions (cycle 2) | 9, cost $98.56 + $5.02 fees |
-| Unrealised P&L | not marked — see note |
-| Account equity at cost | $98.64 |
+| **Realised P&L, all settled positions** | **+$86.04** |
+| — of which cycle 1 | +$18.65 |
+| — of which cycle 2 (5 of 9 settled) | +$67.38 |
+| Positions settled | 13 — 5W / 8L (38%) |
+| Return on capital deployed (settled) | +86.0% |
+| **Cash** | **$115.08** |
+| Open positions | 4 rates legs, cost $53.11 + $2.85 fees, settle 19:30 UTC |
+| Account equity at cost | $168.19 |
+| Realised return on starting capital | **+101.2%** — but see next line |
+| If all four open legs expire worthless | cash stays $115.08 → **+35.4%** on $85 |
 
-Cycle-2 positions are **not marked to market here.** Both underlyings are closed
-over the weekend, and cycle 1 demonstrated that interim marks on these books
-swing ±$76 on quote noise while the three marking conventions disagreed by $99
-simultaneously. They are carried at cost until settlement. See
+The rates legs are carried at cost pending settlement. At 14:20 UTC they were
+marked at 2.5–9.5c mid against 11–33c entries; the market prices each at a
+3–10% chance of paying, so **+35.4% is the realistic floor for the account** and
+the +101.2% figure should not be read as a return. Only settlement is fact. See
 [Marking history](#marking-history-why-interim-valuations-were-unreliable).
 
 Balance reconciliation, independent of any position-level arithmetic:
@@ -42,7 +45,10 @@ $103.66  end of cycle 1  ✓ matched API balance
 -$98.56  cycle 2 premium
  -$5.02  cycle 2 fees
 --------
-  $0.08  ✓ matches API balance now
+  $0.08  fully deployed (28 Sep 01:45 UTC)  ✓ matched API balance
++$115.00 cycle 2 settlements, 14:00 UTC legs
+--------
+$115.08  ✓ matches API balance now
 ```
 
 ---
@@ -178,23 +184,36 @@ number.
 
 ---
 
-## Cycle 2 — expiry 28 September 2026 (OPEN)
+## Cycle 2 — expiry 28 September 2026 (PARTIALLY SETTLED)
 
-| Position | Side | Qty | Entry | Cost | Fees | Max payout |
-|---|---|---|---|---|---|---|
-| EURUSD 1.13600–1.13799 | YES | 100 | 10.0c | $10.00 | $0.63 | $100 |
-| EURUSD 1.14000–1.14199 | YES | 100 | 12.0c | $12.00 | $0.74 | $100 |
-| UST10Y ≥5.18% | NO | 76 | 26.0c | $19.76 | $1.02 | $76 |
-| UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | $0.45 | $50 |
-| UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | $0.70 | $45 |
-| UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | $0.69 | $100 |
-| USDJPY 158.500–158.749 | YES | 138 | 4.6c | $6.40 | $0.43 | $138 |
-| USDJPY 156.499 or below | NO | 15 | 87.0c | $13.05 | $0.12 | $15 |
-| USDJPY 158.250–158.499 | YES | 40 | 10.0c | $4.00 | $0.25 | $40 |
-| **Total** | | **664** | | **$98.56** | **$5.02** | **$664** |
+### Settled at 14:00 UTC — EUR/USD and USD/JPY
 
-**Risk concentration:** the four rates legs are **54% of deployed capital on one
-directional view** (yields fall by Monday). They are nested within each tenor and
+| Position | Side | Qty | Entry | Cost | Result | Payout | Fees | Net | ROI |
+|---|---|---|---|---|---|---|---|---|---|
+| EURUSD 1.13600–1.13799 | YES | 100 | 10.0c | $10.00 | WIN | $100.00 | $0.63 | **+$89.37** | +894% |
+| USDJPY 156.499 or below | NO | 15 | 87.0c | $13.05 | WIN | $15.00 | $0.12 | +$1.83 | +14% |
+| USDJPY 158.250–158.499 | YES | 40 | 10.0c | $4.00 | LOSS | $0.00 | $0.25 | −$4.25 | −100% |
+| USDJPY 158.500–158.749 | YES | 138 | 4.6c | $6.40 | LOSS | $0.00 | $0.43 | −$6.83 | −100% |
+| EURUSD 1.14000–1.14199 | YES | 100 | 12.0c | $12.00 | LOSS | $0.00 | $0.74 | −$12.74 | −100% |
+| **Total** | | **393** | | **$45.45** | **2W / 3L** | **$115.00** | **$2.17** | **+$67.38** | **+148%** |
+
+A single 10c bucket paid $100 and carried the cycle. Hit rate 40%; breakeven at
+the 25.9c average winning entry was 26%. Same shape as cycle 1: cheap $1
+payouts do not need to win often.
+
+### Open — rates, settle 19:30 UTC
+
+| Position | Side | Qty | Entry | Cost | Fees | Max payout | Mid @14:20Z |
+|---|---|---|---|---|---|---|---|
+| UST10Y ≥5.18% | NO | 76 | 26.0c | $19.76 | $1.02 | $76 | 9.5c |
+| UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | $0.45 | $50 | 3.5c |
+| UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | $0.70 | $45 | 8.5c |
+| UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | $0.69 | $100 | 2.5c |
+| **Total** | | **271** | | **$53.11** | **$2.85** | **$271** | |
+
+**Risk concentration:** these four legs were **54% of cycle-2 deployed capital on
+one directional view** (yields fall by Monday), and at 14:20 UTC they were
+losing together — as the GBPUSD block did in cycle 1. They are nested within each tenor and
 the two tenors are strongly correlated, so they do not diversify each other. The
 two EUR/USD legs are mutually exclusive — at most one can pay.
 
@@ -207,8 +226,9 @@ taker. The USD/JPY 4–5c legs paid **6.7% of premium** in fees. See
 | Cycle | Expiry | Deployed | Payout | Fees | Net | Hit rate | Balance after |
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-09-25 | $54.62 | $75.00 | $1.72 | **+$18.65** | 3/8 (38%) | **$103.66** |
-| 2 | 2026-09-28 | $98.56 | *open* | $5.02 | *open* | *open* | — |
-| **Realised total** | | **$54.62** | **$75.00** | **$1.72** | **+$18.65** | **3/8 (38%)** | — |
+| 2 (14:00Z legs) | 2026-09-28 | $45.45 | $115.00 | $2.17 | **+$67.38** | 2/5 (40%) | $115.08 |
+| 2 (rates, open) | 2026-09-28 | $53.11 | *open* | $2.85 | *open* | *open* | — |
+| **Realised total** | | **$100.07** | **$190.00** | **$3.89** | **+$86.04** | **5/13 (38%)** | — |
 
-Cash $0.08 + $98.56 of open positions at cost = **$98.64 equity at cost basis**.
-The account is fully deployed.
+Cash $115.08 + $53.11 of open positions at cost = **$168.19 equity at cost
+basis**. Floor if all open legs lose: **$115.08**.
