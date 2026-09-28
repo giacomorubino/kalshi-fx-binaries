@@ -144,8 +144,13 @@ above/below, and a rates underlying rather than FX.
 | 23 | 26-09 ~19:0x | UST 5Y ≥4.99% | NO | 45 | 33c | **45** | 33c | $0.6965 | filled |
 | 24 | 26-09 ~19:0x | UST 5Y ≥4.95% | NO | 136 | 11c | **100** | 11c | $0.6853 | depth-capped; 36 cancelled |
 | 25 | 26-09 ~19:0x | UST 5Y ≥5.05% | NO | 22 | 68c | 0 | — | — | ask moved 68c→75c; cancelled |
+| 26 | 28-09 01:2x | USDJPY 158.500–158.749 | YES | 50 | 4c | **50** | 4c | $0.1344 | took all 4c depth |
+| 27 | 28-09 01:2x | USDJPY 158.500–158.749 | YES | 88 | 5c | **88** | 5c | $0.2926 | took all 5c depth |
+| 28 | 28-09 01:2x | USDJPY 156.499 or below | NO | 15 | 87c | **15** | 87c | $0.1188 | waterfall remainder |
+| — | — | USDJPY 157.250–157.499 | NO | — | 86c | — | — | — | skipped: $0.55 left < 86c |
+| 29 | 28-09 01:4x | USDJPY 158.250–158.499 | YES | 40 | 10c | **40** | 10c | $0.2520 | all remaining cash |
 
-**Ordered: 704 contracts. Filled: 471 (67%).** Every fill was taker.
+**Ordered: 897 contracts. Filled: 664 (74%).** Every fill was taker.
 
 ### Order-by-order notes
 
@@ -188,6 +193,37 @@ on the NO side) and two strikes — 5.03% and 5.05% — are quoted identically a
 ~10c over a 58.5c mid. The ask then moved to 75c (~16c over mid) and it was
 cancelled unfilled. #24 capped at 100 of 136 with the next offer at 17c.
 
+**#26–28 — USD/JPY range buckets, waterfall allocation.** Event
+`KXUSDJPY-26SEP2810`, 15 buckets settling 10:00 EDT, quoted 1–5c wide — a
+maker was present. Placed Monday 01:20 UTC with **$20 of the remaining $24.33**,
+allocated by an explicit rule: fill trade 1 at 4c then 5c to the limit of
+available depth, pass the remainder to trade 2, then trade 3.
+
+Trade 1 (YES 158.500–158.749) had exactly 50 offered at 4c and 88 at 5c, next
+offer 6c — all 138 taken for $6.40 (avg 4.64c). The $13.60 remainder bought 15
+NO on "156.499 or below" at 87c. Trade 3 was skipped with $0.55 left.
+**Deployed $19.45 + $0.55 fees = $20.00 exactly.**
+
+Consequence of the rule worth stating: depth on the #1-ranked trade capped it at
+$6.40, so **65% of the budget landed on the #2-ranked contract** — a leg that
+risks 87c to make 13c and needs an ~88% win rate after fees. The market prices
+it at 87%. The ranking was the operator's, by edge; the fair values behind it
+were not supplied and are not logged.
+
+**#29 — the last $4.33.** YES on the adjacent bucket 158.250–158.499 at 10c,
+sized to the cash all-in: 40 contracts = $4.00 + $0.25 fee, leaving $0.08.
+(43 contracts would have exceeded cash once the 0.63c/contract fee is included.)
+150 were offered at 10c; depth was not the constraint, cash was.
+
+USD/JPY payoff across the three legs at the 10:00 EDT open:
+
+| USD/JPY open | Pays | Net on $23.45 |
+|---|---|---|
+| 158.500–158.749 | #26/27 $138 + #28 $15 | **+$129.55** |
+| 158.250–158.499 | #29 $40 + #28 $15 | **+$31.55** |
+| 156.500–158.249, or ≥158.750 | #28 $15 only | −$8.45 |
+| ≤ 156.499 | nothing | −$23.45 |
+
 ### Resulting positions
 
 | Position | Side | Qty | Avg entry | Cost | Fees | Settles |
@@ -198,9 +234,12 @@ cancelled unfilled. #24 capped at 100 of 136 with the next offer at 17c.
 | UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | $0.45 | Mon 19:30 UTC |
 | UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | $0.70 | Mon 19:30 UTC |
 | UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | $0.69 | Mon 19:30 UTC |
-| **Total** | | **471** | | **$75.11** | **$4.22** | |
+| USDJPY 158.500–158.749 | YES | 138 | 4.6c | $6.40 | $0.43 | Mon 14:00 UTC |
+| USDJPY 156.499 or below | NO | 15 | 87.0c | $13.05 | $0.12 | Mon 14:00 UTC |
+| USDJPY 158.250–158.499 | YES | 40 | 10.0c | $4.00 | $0.25 | Mon 14:00 UTC |
+| **Total** | | **664** | | **$98.56** | **$5.02** | |
 
-Cash **$24.33**; 76% of the account committed. No resting orders.
+Cash **$0.08** — the account is **fully deployed**. No resting orders.
 
 ### Position structure — what this book actually is
 
@@ -212,7 +251,8 @@ one pays. Combined $22.00 for a $100 payout if either hits. Note they bracket
 **The four rates legs are nested, and they are one trade.** Within each tenor the
 thresholds nest (yield ≤ 4.95% implies ≤ 4.99%), and 5Y and 10Y yields are
 strongly correlated. All four are NO on yield thresholds, i.e. a single
-"rates rally by Monday" position occupying **71% of deployed capital**.
+"rates rally by Monday" position occupying **54% of deployed capital** (71%
+before the USD/JPY legs were added).
 
 | Tenor | Outcome | Payout | Net on that tenor |
 |---|---|---|---|
@@ -243,9 +283,9 @@ asymmetry — carry the heaviest proportional fee drag.
 
 | | |
 |---|---|
-| Max payout (all six win) | $471 |
-| Max loss | $75.11 + $4.22 fees |
-| Cash | $24.33 |
+| Max payout (all nine win) | $664 |
+| Max loss | $98.56 + $5.02 fees |
+| Cash | $0.08 |
 
 **No fair value was logged at entry for these trades either.** Prices were
 specified directly and the pricer was not run — vol inputs were not available.

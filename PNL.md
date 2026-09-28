@@ -19,10 +19,10 @@ python scripts/export_history.py && python scripts/pnl.py
 | **Realised P&L (cycle 1)** | **+$18.65** |
 | Return on starting capital | **+21.9%** |
 | Return on capital deployed | **+34.2%** |
-| Cash | $24.33 |
-| Open positions (cycle 2) | 6, cost $75.11 + $4.22 fees |
+| Cash | $0.08 |
+| Open positions (cycle 2) | 9, cost $98.56 + $5.02 fees |
 | Unrealised P&L | not marked — see note |
-| Account equity at cost | $99.44 |
+| Account equity at cost | $98.64 |
 
 Cycle-2 positions are **not marked to market here.** Both underlyings are closed
 over the weekend, and cycle 1 demonstrated that interim marks on these books
@@ -39,10 +39,10 @@ Balance reconciliation, independent of any position-level arithmetic:
 +$75.00  cycle 1 settlement payouts
 --------
 $103.66  end of cycle 1  ✓ matched API balance
--$75.11  cycle 2 premium
- -$4.22  cycle 2 fees
+-$98.56  cycle 2 premium
+ -$5.02  cycle 2 fees
 --------
- $24.33  ✓ matches API balance now
+  $0.08  ✓ matches API balance now
 ```
 
 ---
@@ -188,22 +188,27 @@ number.
 | UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | $0.45 | $50 |
 | UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | $0.70 | $45 |
 | UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | $0.69 | $100 |
-| **Total** | | **471** | | **$75.11** | **$4.22** | **$471** |
+| USDJPY 158.500–158.749 | YES | 138 | 4.6c | $6.40 | $0.43 | $138 |
+| USDJPY 156.499 or below | NO | 15 | 87.0c | $13.05 | $0.12 | $15 |
+| USDJPY 158.250–158.499 | YES | 40 | 10.0c | $4.00 | $0.25 | $40 |
+| **Total** | | **664** | | **$98.56** | **$5.02** | **$664** |
 
-**Risk concentration:** the four rates legs are **71% of deployed capital on one
+**Risk concentration:** the four rates legs are **54% of deployed capital on one
 directional view** (yields fall by Monday). They are nested within each tenor and
 the two tenors are strongly correlated, so they do not diversify each other. The
 two EUR/USD legs are mutually exclusive — at most one can pay.
 
-**Fees ran at 5.6% of deployed**, up from 3.1% in cycle 1, because every fill was
-taker. See [Fee analysis](#fee-analysis).
+**Fees ran at 5.1% of deployed**, up from 3.1% in cycle 1, because every fill was
+taker. The USD/JPY 4–5c legs paid **6.7% of premium** in fees. See
+[Fee analysis](#fee-analysis).
 
 ## Cumulative record
 
 | Cycle | Expiry | Deployed | Payout | Fees | Net | Hit rate | Balance after |
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-09-25 | $54.62 | $75.00 | $1.72 | **+$18.65** | 3/8 (38%) | **$103.66** |
-| 2 | 2026-09-28 | $75.11 | *open* | $4.22 | *open* | *open* | — |
+| 2 | 2026-09-28 | $98.56 | *open* | $5.02 | *open* | *open* | — |
 | **Realised total** | | **$54.62** | **$75.00** | **$1.72** | **+$18.65** | **3/8 (38%)** | — |
 
-Cash $24.33 + $75.11 of open positions at cost = **$99.44 equity at cost basis**.
+Cash $0.08 + $98.56 of open positions at cost = **$98.64 equity at cost basis**.
+The account is fully deployed.

@@ -48,6 +48,7 @@ LADDERS = {
     "KXUST10AD": "threshold",
     "KXUST5AD": "threshold",
     "KXEURUSD": "bucket",
+    "KXUSDJPY": "bucket",
 }
 
 
