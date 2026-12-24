@@ -41,6 +41,11 @@ def main():
     k = Kalshi(trading=True)
 
     fills = sorted(k.fills()["fills"], key=lambda x: x["created_time"])
+    if not fills:
+        # Kalshi now serves anything older than its cutoff from /trade-api/v2/historical/*.
+        # An empty reply here means "moved", not "no history": never overwrite the CSVs with it.
+        raise SystemExit("Kalshi returned no fills from the live endpoint (history has moved to "
+                         "/historical/). CSVs left untouched.")
     dump(fills, FILL_COLS, DATA / "fills.csv")
 
     settles = k.call("GET", "/trade-api/v2/portfolio/settlements")[1]["settlements"]

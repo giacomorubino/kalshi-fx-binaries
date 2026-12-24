@@ -19,24 +19,45 @@ python scripts/scan.py --help      # scan a live ladder against fair value
 
 ## Current standing
 
+As of 24 December 2026. All positions are settled; the account is flat.
+
 | | |
 |---|---|
 | **Starting capital** | $85.00 |
-| **Realised P&L** | **+$86.04** on 13 settled positions |
-| Return on deployed capital (settled) | +86.0% |
-| Positions settled | 13 — **5 win / 8 loss (38% hit rate)** |
-| **Cash** | **$115.08** (+35.4% on start, and the floor) |
-| Open positions | 4 rates legs, cost $53.11, settle 28 Sep 19:30 UTC |
-| Equity at cost basis | $168.19 |
-| Fees paid to date | $6.74 (4.4% of $153.18 deployed) |
+| **Realised P&L** | **+$30.08** on 17 settled positions |
+| of which FX (13 positions) | +$86.04 |
+| of which Treasury yields (4 positions) | -$55.96 |
+| Positions settled | 17: **5 win / 12 loss (29% hit rate)** |
+| **Cash** | **$115.08** (+35.4% on start) |
+| Open positions | none |
+| Fees paid | $6.74 (4.4% of $153.18 deployed) |
 
-Profitable at a 38% hit rate because the winners are bought at 4–16c and pay
-$1: in cycle 2 a single EUR/USD bucket bought at 10c returned $100. The four open
-rates legs are **carried at cost, not marked**, though at last read the market
-priced each at a 3–10% chance of paying — so treat $115.08 cash as the realistic
-account value, not $168.19 (see [Marking](PNL.md#marking-history-why-interim-valuations-were-unreliable)).
-Position-level detail is in [`PNL.md`](PNL.md); every individual order, including
-the ones that never filled, is in [`TRADE_LOG.md`](TRADE_LOG.md).
+Read this honestly. One EUR/USD bucket bought at 10c paid $100 and made +$89.37; the
+other twelve FX positions lost about $3 between them, and all four Treasury-yield legs
+lost (the 10Y printed 5.24% and the 5Y 5.06%, against positions that needed yields flat
+or lower). One winning ticket is not evidence of edge. Position-level detail is in
+[`PNL.md`](PNL.md); every order, including the ones that never filled, is in
+[`TRADE_LOG.md`](TRADE_LOG.md).
+
+## Automated scanner (December 2026)
+
+The manual Bloomberg routine has been replaced by a scanner that prices every open daily
+and weekly FX ladder off LSEG option data every 15 minutes, looks for stale orders, sizes
+them from their edge, and writes order tickets that are only ever sent by hand. It also
+logs its fair value for every contract, so the thesis can finally be scored against
+settlements. Design, rules and known gaps: [`docs/SCANNER.md`](docs/SCANNER.md).
+
+```bash
+python scripts/fx_scan.py            # one pass: signals and order tickets (never trades)
+python scripts/fx_scan.py --score    # model vs Kalshi prices on settled contracts
+python scripts/fx_trade.py --dry-run # show the orders the tickets would send
+python scripts/fx_trade.py status    # cash, positions, resting orders
+python tests/test_fx_pricer.py       # pricer against eight Bloomberg OVML digitals
+python tests/test_fx_system.py       # sizing, tiers, feed hours, order rules
+```
+
+Needs LSEG Workspace running, `LSEG_APP_KEY` in `.env`, and `pip install -r requirements.txt`.
+No LSEG data is committed: `data/scans/` is ignored.
 
 ## Repository layout
 
@@ -48,7 +69,9 @@ the ones that never filled, is in [`TRADE_LOG.md`](TRADE_LOG.md).
 | [`PNL.md`](PNL.md) | Position-level and cycle-level realised P&L |
 | [`docs/API_NOTES.md`](docs/API_NOTES.md) | Kalshi API reference: auth, the YES-centric order model, orderbook semantics |
 | [`docs/LESSONS.md`](docs/LESSONS.md) | Post-mortem — what worked, what cost money, what to change |
-| `src/fair_value.py` | Option-implied digital pricer: smile, payout measure, business-time clock, fees, edge |
+| `src/fx_pricer.py`, `src/lseg_feed.py` | Current pricer (digital off the smile, variance clock, Pyth feed hours, Kelly) and the LSEG feed |
+| `scripts/fx_scan.py`, `scripts/fx_trade.py` | Current scanner and order tool, see [`docs/SCANNER.md`](docs/SCANNER.md) |
+| `src/fair_value.py` | September pricer, kept as the record of what was used then. Ignores the slope of the smile; superseded |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |
 | `scripts/` | History export, P&L reconciliation, live snapshot, ladder scan, offline replay |
 | `tests/` | 57 assertions on the pricer — measure, monotonicity, clock, fees, gate |

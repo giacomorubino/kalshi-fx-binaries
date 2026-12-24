@@ -7,7 +7,15 @@ and settlement records and is reproducible with:
 python scripts/export_history.py && python scripts/pnl.py
 ```
 
-**Last updated:** 28 September 2026 14:30 UTC · **Cycles completed:** 1 · **Cycle 2:** 5 of 9 settled, rates legs open
+**Last updated:** 24 December 2026 · **Cycles completed:** 2 · account flat
+
+> **Final result of cycle 2's rates legs (added 24 December 2026).** All four Treasury-yield
+> positions below expired worthless on 28 September: the 10Y par yield printed 5.24% and the
+> 5Y 5.06%. Loss $53.11 of premium plus $2.85 of fees = **-$55.96**. Realised P&L across both
+> cycles is therefore **+$30.08 on 17 positions (5 wins, 12 losses)**, and cash is **$115.08**,
+> the figure this document already gave as the floor. Results were read from each market's
+> settled record. Kalshi has since moved older fills and settlements to its historical
+> endpoints, so the tables below are as written on 28 September and have not been regenerated.
 
 ---
 

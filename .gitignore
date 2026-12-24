@@ -18,3 +18,6 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# ---- licensed LSEG data and scan logs ----
+data/scans/
