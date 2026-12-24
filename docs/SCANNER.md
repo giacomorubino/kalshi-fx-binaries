@@ -4,8 +4,8 @@ Replaces the manual Bloomberg OVML routine. FX only, daily and weekly contracts.
 
 | File | Job |
 |---|---|
-| `scripts/fx_scan.py` | Prices every open ladder, finds stale orders, sizes them, writes tickets. Never trades. |
-| `scripts/fx_trade.py` | You run it. Confirms and sends tickets, polices resting orders. |
+| `scripts/fx_scan.py` | Prices every open ladder, finds stale orders, sizes them, writes tickets. Sends nothing itself. |
+| `scripts/fx_trade.py` | Sends tickets, by hand or automatically when `auto_send` is on, and polices resting orders. |
 | `src/fx_pricer.py` | Digital pricing off the smile, variance clock, Pyth feed hours, Kelly. |
 | `src/lseg_feed.py` | LSEG Workspace: spot, forwards, vols, minute and hourly history. |
 | `config.json` | Every threshold and cap. Edit and the next run uses it. |
@@ -35,12 +35,18 @@ It needs the laptop awake and LSEG Workspace logged in.
    the level or the size of the gap is not fully trusted. Everything else is logged and left alone.
 8. **Size.** SIGNAL: quarter Kelly on the worst-case edge. PROBE: fixed small stake. Then capped per ticket,
    per pair and settlement (one bet), per settlement time, by open exposure, and by what the book holds
-   at prices that still clear the minimum edge.
+   at prices that still clear the minimum edge. Positions already held count against every cap, and there
+   is one probe per pair, settlement and direction, so a repeat scan cannot buy the same thing twice.
 
 ## Orders
 
-- Tickets expire after 20 minutes and are re-priced against live LSEG and Kalshi before sending.
-- Tickets are sent immediate-or-cancel: nothing can be left resting.
+- Tickets expire after 20 minutes. Sent by hand (`fx_trade.py`) they are re-priced against live LSEG and
+  Kalshi first and each one is confirmed.
+- With `"auto_send": true` the scheduled scan sends its own tickets straight after its second look, with
+  no prompt, inside the same caps. It fails closed: nothing is sent if cash or positions cannot be read,
+  a rejection stops that pass, and sending switches itself off (and says so) if a reported fill does not
+  appear as the expected position or if three passes in a row fail.
+- Tickets go out immediate-or-cancel: nothing can be left resting.
 - A deliberate resting bid (`fx_trade.py rest ...`) is post-only, carries an exchange-side expiry
   (default 30 minutes, never inside the last hour before the settlement print), and is refused if it would
   fail the cancel rule at entry.
@@ -52,6 +58,7 @@ It needs the laptop awake and LSEG Workspace logged in.
 
 - LSEG is not the settlement feed. Pyth's live prices need a paid key. Near settlement a 1-2 pip basis
   decides contracts; the level band and maker-curve check are the defence, not a cure.
-- Order sending, exchange-side expiry and cancel have been checked in dry run and against the API
-  documentation, not with a live order.
+- There is no loss stop. The caps limit what is open at once (60% of bankroll), not what can be lost
+  over several settlements.
+- Exchange-side expiry and cancel have been checked in dry run and against the API documentation only.
 - `fx_scan.py --score` is the only evidence that counts. Read it after a few weeks.

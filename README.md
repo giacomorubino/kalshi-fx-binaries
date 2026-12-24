@@ -43,7 +43,7 @@ or lower). One winning ticket is not evidence of edge. Position-level detail is 
 
 The manual Bloomberg routine has been replaced by a scanner that prices every open daily
 and weekly FX ladder off LSEG option data every 15 minutes, looks for stale orders, sizes
-them from their edge, and writes order tickets that are only ever sent by hand. It also
+them from their edge, and writes order tickets. Tickets are sent by hand, or automatically inside the caps in `config.json` when `auto_send` is on. It also
 logs its fair value for every contract, so the thesis can finally be scored against
 settlements. Design, rules and known gaps: [`docs/SCANNER.md`](docs/SCANNER.md).
 

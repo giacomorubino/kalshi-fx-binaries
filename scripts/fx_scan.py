@@ -6,7 +6,8 @@
     python scripts/fx_scan.py --full      re-discover ladders instead of using the hourly cache
     python scripts/fx_scan.py --score     grade past scans against Kalshi settlements
 
-This script never places or cancels orders. Tickets are only ever sent by you, with fx_trade.py.
+Run by hand it only writes tickets. The scheduled run (--notify) hands them to fx_trade.py, which
+sends them if "auto_send" is on in config.json and cancels stale resting orders if "auto_cancel" is on.
 Settings live in config.json at the project root (created on first run).
 """
 import argparse, csv, json, math, re, statistics, subprocess, sys, time
@@ -42,6 +43,7 @@ DEFAULTS = {
     "tick_minutes": 15, "pickoff_z": 1.5,          # resting orders: how far spot can run before the next look
     "rest_ttl_minutes": 30, "rest_cutoff_minutes": 60,
     "auto_cancel": False,           # True lets the scheduled run cancel resting orders that break the rules
+    "auto_send": False,             # True lets the scheduled run send its tickets without asking
 }
 SERIES = re.compile(r"KX(USD[A-Z]{3}|(?:EUR|GBP|AUD|NZD)USD)(AD|AW|W)?")
 HOT = ("SIGNAL", "PROBE")
@@ -436,6 +438,27 @@ def account():
         return None
 
 
+def holdings():
+    """{ticker: (side, dollars at risk)} for open FX positions, or None if Kalshi cannot be read."""
+    try:
+        out, cur = {}, ""
+        for _ in range(10):
+            sc, r = kread("/trade-api/v2/portfolio/positions?limit=200" + (f"&cursor={cur}" if cur else ""))
+            if sc != 200 or not isinstance(r, dict):
+                return None
+            for p in r.get("market_positions") or []:
+                n = float(p.get("position_fp") or p.get("position") or 0)
+                if n and SERIES.fullmatch(p["ticker"].split("-")[0]):
+                    usd = float(p.get("market_exposure_dollars") or 0) or float(p.get("market_exposure") or 0) / 100
+                    out[p["ticker"]] = ("YES" if n > 0 else "NO", usd or abs(n) * 0.5)
+            cur = r.get("cursor")
+            if not cur or not r.get("market_positions"):
+                break
+        return out
+    except Exception:
+        return None
+
+
 def why(r):
     w = []
     if r["mf"] != "" and r["mf"] >= 0.03:
@@ -461,6 +484,15 @@ def make_tickets(rows, locks, now):
         room = min(room, cash)
     until = (now + timedelta(minutes=CFG["ticket_minutes"])).isoformat(timespec="seconds")
     out, bet, per, seen = [], {}, {}, set()
+    held = holdings()                                 # what the account already owns counts against every cap
+    known = acct is not None and held is not None
+    held = held or {}
+    eff_of = {r["event"]: r["eff"] for r in rows}
+    for t, (side, usd) in held.items():
+        ev = t.rsplit("-", 1)[0]
+        bet[(ev, side)] = bet.get((ev, side), 0) + usd
+        if ev in eff_of:
+            per[eff_of[ev]] = per.get(eff_of[ev], 0) + usd
 
     def tk(ticker, side, limit, n, cost, fair_side, worst, edge, tier, reason, r):
         out.append(dict(id=f"{ticker}|{side}|{limit:.2f}", ticker=ticker, side=side, limit=limit, count=n,
@@ -483,18 +515,29 @@ def make_tickets(rows, locks, now):
             r["status"] = "DOMINATED"
             continue
         seen.add(k)
-        if r["status"] == "SIGNAL":
-            stake = min(CFG["max_trade"], CFG["kelly_fraction"] * bank * kelly(r["worst"] + r["_unit"], r["_unit"]))
-        else:
-            stake = min(CFG["probe_trade"], 0.05 * bank)
         b = (r["event"], r["side"])
+        own = held.get(r["ticker"], ("", 0.0))
+        own = own[1] if own[0] == r["side"] else 0.0
+        if r["status"] == "SIGNAL":                   # Kelly target for this contract, less what is already held
+            stake = min(CFG["max_trade"], CFG["kelly_fraction"] * bank * kelly(r["worst"] + r["_unit"], r["_unit"])) - own
+        else:                                         # one probe per pair, settlement and direction
+            stake = min(CFG["probe_trade"], 0.05 * bank) - bet.get(b, 0)
         stake = min(stake, CFG["max_bet"] - bet.get(b, 0),
                     CFG["max_per_settlement_frac"] * bank - per.get(r["eff"], 0), room)
+        if stake < CFG["min_trade"] and (own > 0 or bet.get(b, 0) > 0):
+            r["status"] = "HELD"                      # already own as much of this bet as the caps allow
+            continue
         n, cost, limit = 0, 0.0, None
         for p, sz in r["_levels"]:
-            take = int(min(sz, (stake - cost) // (p + fee(p))))
-            if take < 1:
+            extra = p + fee(p) - r["_unit"]           # what this level costs beyond the best offer
+            if r["status"] == "SIGNAL" and r["worst"] - extra <= 0:
+                break                                 # deeper than the worst case supports
+            can = int((stake - cost) // (p + fee(p)))
+            if can < 1:
                 break
+            take = min(int(sz), can)
+            if take < 1:
+                continue                              # a sliver of a contract here: look at the next level
             n, cost, limit = n + take, cost + take * (p + fee(p)), p
         if n < 1 or cost < CFG["min_trade"]:
             r["status"] = "DUST"
@@ -502,8 +545,10 @@ def make_tickets(rows, locks, now):
         bet[b] = bet.get(b, 0) + cost
         per[r["eff"]] = per.get(r["eff"], 0) + cost
         room -= cost
-        tk(r["ticker"], r["side"], limit, n, cost, r["_fair_side"], r["worst"], r["edge"], r["status"], why(r), r)
-    return out, bank, cash
+        extra = limit + fee(limit) - r["_unit"]       # quote edge at the price actually paid, not the best offer
+        tk(r["ticker"], r["side"], limit, n, cost, r["_fair_side"], r["worst"] - extra, r["edge"] - extra,
+           r["status"], why(r), r)
+    return out, bank, cash, known
 
 
 def report(now, rows, tks, notes, n, bank, cash):
@@ -521,9 +566,10 @@ def report(now, rows, tks, notes, n, bank, cash):
               "Tickets on one pair and settlement are ONE bet. Sizes already respect that."]
     else:
         L.append("No tickets.")
-    c = {k: sum(r["status"] == k for r in rows) for k in ("FRAGILE", "DUST", "GONE", "DOMINATED")}
+    c = {k: sum(r["status"] == k for r in rows) for k in ("FRAGILE", "DUST", "GONE", "DOMINATED", "HELD")}
     L += ["", f"Not ticketed: {c['FRAGILE']} fragile (edge fails under another reasonable input), "
               f"{c['DOMINATED']} dominated by a better strike at the same price, {c['DUST']} too small, "
+              f"{c['HELD']} already held up to their cap, "
               f"{c['GONE']} gone on the second look."]
     L += ["- " + x for x in notes]
     return "\n".join(L)
@@ -613,19 +659,21 @@ if __name__ == "__main__":
         prev = OUT / "tickets.json"
         before = {t["id"] for t in json.loads(prev.read_text())} if prev.exists() else set()
         now, rows, notes, locks, n = run(full=a.full)
-        tks, bank, cash = make_tickets(rows, locks, now)
+        tks, bank, cash, known = make_tickets(rows, locks, now)
         text = report(now, rows, tks, notes, n, bank, cash)
-        if a.notify:                                  # scheduled: also police any resting orders
+        if a.notify:                                  # scheduled: send if allowed, then police resting orders
             try:
                 import fx_trade
+                if CFG["auto_send"]:
+                    text += "\n\n" + fx_trade.auto_send(tks, known)
                 text += "\n\n" + fx_trade.manage(live=CFG["auto_cancel"])
             except Exception as e:
-                text += f"\n\nResting-order check failed: {str(e)[:150]}"
+                text += f"\n\nOrder step failed: {type(e).__name__}: {str(e)[:150]}"
         save(now, rows, tks, text)
         if sys.stdout:
             print(text)
         fresh = [t for t in tks if t["id"] not in before]
-        if a.notify and fresh:
+        if a.notify and fresh and not CFG["auto_send"]:
             t = fresh[0]
             notify(f"Kalshi FX: {len(fresh)} new ticket{'s' * (len(fresh) > 1)}",
                    f"{t['tier']} {t['ticker']} {t['side']} up to {t['limit'] * 100:.0f}c, ${t['cost']:.2f}, edge {t['edge'] * 100:+.0f}c")

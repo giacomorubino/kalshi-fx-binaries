@@ -19,5 +19,6 @@
   "pickoff_z": 1.5,
   "rest_ttl_minutes": 30,
   "rest_cutoff_minutes": 60,
-  "auto_cancel": true
+  "auto_cancel": true,
+  "auto_send": true
 }

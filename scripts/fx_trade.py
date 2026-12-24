@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Order side of the Kalshi FX system. You run this; nothing here is ever scheduled to buy.
+"""Order side of the Kalshi FX system.
+
+With "auto_send": true in config.json the scheduled scan calls auto_send() below and its tickets go
+out without a prompt, inside the caps in config.json. With it false, nothing is bought unless you run this.
 
     python scripts/fx_trade.py              review the scanner's tickets, confirm each one, send it
     python scripts/fx_trade.py --dry-run    the same, but only print the orders
@@ -11,7 +14,7 @@
 Tickets go out immediate-or-cancel: they take what is offered at or below the limit and the
 rest is cancelled at once, so a ticket can never be left resting.
 """
-import argparse, csv, json, sys, uuid
+import argparse, csv, json, sys, time, uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -24,6 +27,8 @@ from kalshi_client import Kalshi
 CFG = S.CFG
 ORDERS = "/trade-api/v2/portfolio/events/orders"
 LOG = S.OUT / "trades.csv"
+CONFIG = ROOT / "config.json"
+AUTO = S.OUT / "auto_state.json"
 LOGF = ["ts", "ticker", "side", "limit", "count", "filled", "avg_price", "fair", "worst", "edge", "tier", "why", "order_id", "http"]
 
 
@@ -125,6 +130,99 @@ def review(dry):
             if t["event"] in held and filled < held[t["event"]]:
                 print(f"      WARNING: legs unbalanced, first leg {held[t['event']]:g} vs this leg {filled:g}.\n")
             held.setdefault(t["event"], filled)
+
+
+def breaker(reason):
+    """Fail closed: switch automatic sending off in config.json and say why."""
+    c = json.loads(CONFIG.read_text(encoding="utf-8"))
+    c["auto_send"] = False
+    CONFIG.write_text(json.dumps(c, indent=2), encoding="utf-8")
+    CFG["auto_send"] = False
+    with (S.OUT / "errors.log").open("a", encoding="utf-8") as h:
+        h.write(f"{S.utc():%d %b %H:%M} automatic sending switched off: {reason}\n")
+    S.notify("Kalshi FX: automatic sending switched OFF", reason[:150])
+    return f'AUTOMATIC SENDING SWITCHED OFF: {reason}. Set "auto_send": true in config.json to turn it back on.'
+
+
+def position(ticker):
+    """Contracts held in one market, + for YES and - for NO. None if Kalshi cannot be read."""
+    sc, r = S.kread(f"/trade-api/v2/portfolio/positions?ticker={ticker}&limit=100")
+    if sc != 200 or not isinstance(r, dict):
+        return None
+    return sum(float(p.get("position_fp") or p.get("position") or 0)
+               for p in r.get("market_positions") or [] if p.get("ticker") == ticker)
+
+
+def auto_send(tks, known):
+    """Scheduled sending with no prompt: the same immediate-or-cancel orders review() sends.
+
+    Fails closed. Nothing goes out if cash or positions could not be read. A rejection stops the
+    pass. Sending switches itself off if a reported fill does not show up as the expected position,
+    or if three passes in a row fail."""
+    now = S.utc()
+    live = [t for t in tks if datetime.fromisoformat(t["valid_until"]) > now]
+    if not live:
+        return "Automatic sending: on, nothing to send."
+    if not known:
+        return "Automatic sending: nothing sent, cash or positions could not be read from Kalshi."
+    st = json.loads(AUTO.read_text()) if AUTO.exists() else {}
+    out, held, bought, bad, tripped = ["Automatic sending:"], {}, [], None, False
+    for t in live:
+        n = t["count"]
+        if t["tier"] == "LOCK" and t["event"] in held:
+            n = int(held[t["event"]])                 # second leg matches what the first leg filled
+            if n < 1:
+                continue
+        name = f"{n} {t['side']} {t['ticker']} up to {t['limit'] * 100:.0f}c"
+        before = position(t["ticker"])
+        if before is None:
+            bad = f"could not read the position in {t['ticker']} before ordering"
+            break
+        try:
+            sc, resp, filled, avg, oid = send(body(t["ticker"], t["side"], t["limit"], n, "immediate_or_cancel"))
+        except Exception as e:
+            bad = f"no answer from Kalshi for {name} ({type(e).__name__}); it may or may not have traded"
+            break
+        log(t, filled, avg, oid, sc)
+        if sc not in (200, 201):
+            bad = f"Kalshi rejected {name} (HTTP {sc}): {str(resp)[:160]}"
+            break
+        if t["tier"] == "LOCK":
+            if t["event"] in held and filled < held[t["event"]]:
+                out.append(f"  WARNING: locked pair on {t['event']} is unbalanced, {held[t['event']]:g} vs {filled:g}")
+            held.setdefault(t["event"], filled)
+        if filled <= 0:
+            out.append(f"  nothing filled: {name} (the offer had gone)")
+            continue
+        want, after = (filled if t["side"] == "YES" else -filled), None
+        for _ in range(4):                            # the fill must show up as a position on the right side
+            after = position(t["ticker"])
+            if after is not None and abs(after - before - want) < 0.011:
+                break
+            time.sleep(1.5)
+        else:
+            out.append(f"  sent {name}: Kalshi reported {filled:g} filled")
+            out.append("  " + breaker(f"after {name} Kalshi reported {filled:g} filled but the position went "
+                                      f"from {before:g} to {after}, expected a change of {want:+g}"))
+            tripped = True
+            break
+        paid = (float(avg) if t["side"] == "YES" else 1 - float(avg)) if avg else t["limit"]
+        line = (f"BOUGHT {filled:g} {t['side']} {t['ticker']} at {paid * 100:.1f}c, ${filled * paid:.2f} "
+                f"[{t['tier']}, fair {t['fair'] * 100:.0f}c, worst-case edge {t['worst'] * 100:+.0f}c]")
+        out.append("  " + line)
+        bought.append(line)
+    if bad:
+        st["fails"] = st.get("fails", 0) + 1
+        out.append(f"  STOPPED for this pass: {bad}")
+        if st["fails"] >= 3:
+            out.append("  " + breaker(f"three passes in a row failed, the last one: {bad}"))
+            st["fails"] = 0
+    elif not tripped:
+        st["fails"] = 0
+    AUTO.write_text(json.dumps(st))
+    if bought:
+        S.notify(f"Kalshi FX: bought {len(bought)} position{'s' * (len(bought) > 1)}", bought[0])
+    return "\n".join(out)
 
 
 def status():
