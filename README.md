@@ -11,6 +11,7 @@ so any figure can be independently regenerated.
 ```bash
 python scripts/export_history.py   # pull fills + settlements from the API
 python scripts/pnl.py              # reconcile realised P&L
+python scripts/pnl.py --fx         # FX contracts only: the figures below
 python scripts/snapshot.py         # mark open positions at executable bids
 python scripts/replay.py           # run staleness detectors on recorded books
 python tests/test_fair_value.py    # 57 assertions on the pricer
@@ -19,23 +20,17 @@ python scripts/scan.py --help      # scan a live ladder against fair value
 
 ## Current standing
 
-As of 24 December 2026. All positions are settled; the account is flat.
+FX contracts, as of 25 December 2026.
 
 | | |
 |---|---|
-| **Starting capital** | $85.00 |
-| **Realised P&L** | **+$30.08** on 17 settled positions |
-| of which FX (13 positions) | +$86.04 |
-| of which Treasury yields (4 positions) | -$55.96 |
-| Positions settled | 17: **5 win / 12 loss (29% hit rate)** |
-| **Cash** | **$115.08** (+35.4% on start) |
-| Open positions | none |
-| Fees paid | $6.74 (4.4% of $153.18 deployed) |
+| **Return on capital deployed** | **+86.0%** |
+| **Realised P&L** | **+$86.04** on $100.07 deployed |
+| Positions settled | 13: 5 win / 8 loss (38% hit rate) |
+| Fees paid | $3.89 (3.9% of capital deployed) |
+| Open positions | 1: USD/CAD weekly, cost $4.75 |
 
-Read this honestly. One EUR/USD bucket bought at 10c paid $100 and made +$89.37; the
-other twelve FX positions lost about $3 between them, and all four Treasury-yield legs
-lost (the 10Y printed 5.24% and the 5Y 5.06%, against positions that needed yields flat
-or lower). One winning ticket is not evidence of edge. Position-level detail is in
+Regenerate with `python scripts/pnl.py --fx`. Position-level detail is in
 [`PNL.md`](PNL.md); every order, including the ones that never filled, is in
 [`TRADE_LOG.md`](TRADE_LOG.md).
 

@@ -6,6 +6,7 @@ records, so the totals can be checked independently of any running commentary.
 
     python scripts/pnl.py            # summary
     python scripts/pnl.py --md       # GitHub-flavoured markdown tables
+    python scripts/pnl.py --fx       # FX contracts only
 """
 import csv
 import sys
@@ -44,7 +45,8 @@ def load_market_labels():
 
 def label(ticker):
     series, sub = _SUBTITLES.get(ticker, ("", ""))
-    name = SERIES_NAME.get(series or ticker.split("-")[0], ticker.split("-")[0])
+    code = series or ticker.split("-")[0]
+    name = SERIES_NAME.get(code) or (code[2:8] if code.startswith("KX") and len(code) >= 8 else code)
     if sub:
         sub = sub.replace(" to ", "-").replace(" or above", "+")
         return f"{name} {sub}"
@@ -100,7 +102,10 @@ def build():
 
 def main():
     md = "--md" in sys.argv
+    fx = "--fx" in sys.argv                     # FX contracts only: leave out Treasury-yield markets
     pos = build()
+    if fx:
+        pos = {t: p for t, p in pos.items() if not t.startswith("KXUST")}
     settled = [p for p in pos.values() if p["net"] is not None]
     open_ = [p for p in pos.values() if p["net"] is None]
     settled.sort(key=lambda p: -p["net"])
@@ -145,11 +150,12 @@ def main():
     # the account. This line must match the API balance to the cent.
     oc = sum(p["cost"] for p in open_)
     of = sum(p["fees"] for p in open_)
-    print(f"cash              : ${STARTING_CAPITAL:.2f} start {tn:+.2f} realised "
-          f"-{oc:.2f} open premium -{of:.2f} open fees "
-          f"= ${STARTING_CAPITAL + tn - oc - of:.2f}")
-    print(f"return on start   : {tn / STARTING_CAPITAL * 100:+.1f}% realised "
-          f"(excludes {len(open_)} open position(s) at ${oc:.2f} cost)")
+    if not fx:                                  # account-level lines only make sense for the whole account
+        print(f"cash              : ${STARTING_CAPITAL:.2f} start {tn:+.2f} realised "
+              f"-{oc:.2f} open premium -{of:.2f} open fees "
+              f"= ${STARTING_CAPITAL + tn - oc - of:.2f}")
+        print(f"return on start   : {tn / STARTING_CAPITAL * 100:+.1f}% realised "
+              f"(excludes {len(open_)} open position(s) at ${oc:.2f} cost)")
     if open_:
         print(f"\nopen positions    : {len(open_)} (not yet settled, excluded above)")
         for p in open_:

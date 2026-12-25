@@ -680,9 +680,11 @@ if __name__ == "__main__":
     except Exception as e:
         OUT.mkdir(parents=True, exist_ok=True)
         msg = f"Scan FAILED {datetime.now():%d %b %H:%M}: {type(e).__name__}: {str(e)[:300]}"
-        (OUT / "latest.txt").write_text(msg, encoding="utf-8")
+        last = OUT / "latest.txt"
+        again = last.exists() and last.read_text(encoding="utf-8").startswith("Scan FAILED")
+        last.write_text(msg, encoding="utf-8")
         with (OUT / "errors.log").open("a", encoding="utf-8") as h:
             h.write(msg + "\n")
-        if a.notify:
+        if a.notify and not again:                    # one notification per outage, not one every 15 minutes
             notify("Kalshi FX scan failed", str(e)[:150])
         raise
