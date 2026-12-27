@@ -10,13 +10,14 @@ The economic rationale — why these pairs, these strikes, these prices — is i
 while the same probabilities trade continuously in the interbank options market,
 and the gap persists because the institutions that would arbitrage it are absent.
 Fair value is the option-implied digital, implemented in
-[`src/fair_value.py`](src/fair_value.py).
+[`src/fx_pricer.py`](src/fx_pricer.py).
 
-Strike-by-strike selection in cycle 1 was nonetheless **entered manually** and no
-per-trade fair value was logged, so that cycle does not yet validate the pricing
-model. See [Status](THESIS.md#status-what-has-and-has-not-been-demonstrated).
-The execution rules below are descriptive of what was actually done, evidenced by
-the order record in [`TRADE_LOG.md`](TRADE_LOG.md).
+This document describes the manual phase (September 2026), when strikes and
+prices were chosen by hand. The execution rules below are descriptive of what
+was actually done, evidenced by the order record in
+[`TRADE_LOG.md`](TRADE_LOG.md). Since December 2026 selection, sizing and order
+handling are automated, and several of these rules are now enforced in code:
+see [`docs/SCANNER.md`](docs/SCANNER.md).
 
 ## Instrument
 
@@ -136,6 +137,8 @@ bid-sweep and mid estimates and close to neither.
 
 ## Risk controls
 
+Figures are from the September cycle. The automated scanner's caps are in `config.json`.
+
 | Control | Rule |
 |---|---|
 | Per-position size | ~$4 to $10, i.e. 5% to 12% of account |
@@ -171,9 +174,10 @@ accepting that weekend fills are capped at roughly one 25-lot per strike.
 
 Deliberately unresolved rather than papered over:
 
-1. **Validating the thesis.** The pricing model exists but cycle 1 logged no
-   per-trade fair value, so predicted vs realised has never been compared. This
-   is the blocking item; see [`THESIS.md`](THESIS.md#status-what-has-and-has-not-been-demonstrated).
+1. **Validating the thesis.** Fair value has been logged for every contract and
+   order since December 2026 (`fx_scan.py --score`), but the logged sample is
+   still too small to compare predicted with realised; see
+   [`THESIS.md`](THESIS.md#status-what-has-and-has-not-been-demonstrated).
 2. **Is the barbell repeatable?** It was the cycle's best risk-adjusted position.
    Does a 1-pip pin band price cheaply enough to systematise, or was 26c
    opportunistic?

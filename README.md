@@ -1,24 +1,20 @@
-# Kalshi FX Binaries — Execution Log & Toolkit
+# Kalshi FX Binaries
 
-Systematic execution record for discretionary FX binary-option positions on
-[Kalshi](https://kalshi.com), an CFTC-regulated US event-contract exchange.
+Trading FX binary options on [Kalshi](https://kalshi.com), a CFTC-regulated US
+event-contract exchange, against the fair value implied by the interbank FX
+options market.
 
-This repository is an **operational log, not a backtest**. Every number in it is
-reconciled against the exchange's own fill and settlement records via the API —
-nothing is hand-maintained, and the scripts that produce the tables are included
-so any figure can be independently regenerated.
+A Kalshi FX contract pays $1 if, for example, USD/SEK is above 9.807 at 5pm New
+York on Friday. The same probability is priced continuously, and in far greater
+size, by the FX options market. Where a Kalshi quote sits further from that
+option-implied value than the cost of trading it, this system buys it. The
+reasoning is set out in [`THESIS.md`](THESIS.md).
 
-```bash
-python scripts/export_history.py   # pull fills + settlements from the API
-python scripts/pnl.py              # reconcile realised P&L
-python scripts/pnl.py --fx         # FX contracts only: the figures below
-python scripts/snapshot.py         # mark open positions at executable bids
-python scripts/replay.py           # run staleness detectors on recorded books
-python tests/test_fair_value.py    # 57 assertions on the pricer
-python scripts/scan.py --help      # scan a live ladder against fair value
-```
+The repository holds the live system and its record: the pricer, a scanner that
+runs every 15 minutes, the order handling, and every fill and settlement,
+reconciled against the exchange's own records through its API.
 
-## Current standing
+## Results
 
 FX contracts, as of 27 December 2026.
 
@@ -34,81 +30,72 @@ Regenerate with `python scripts/pnl.py --fx`. Position-level detail is in
 [`PNL.md`](PNL.md); every order, including the ones that never filled, is in
 [`TRADE_LOG.md`](TRADE_LOG.md).
 
-## Automated scanner (December 2026)
+## How it works
 
-The manual Bloomberg routine has been replaced by a scanner that prices every open daily
-and weekly FX ladder off LSEG option data every 15 minutes, looks for stale orders, sizes
-them from their edge, and writes order tickets. Tickets are sent by hand, or automatically inside the caps in `config.json` when `auto_send` is on. It also
-logs its fair value for every contract, so the thesis can finally be scored against
-settlements. Design, rules and known gaps: [`docs/SCANNER.md`](docs/SCANNER.md).
+1. **Fair value.** Each contract is priced as a digital option off the LSEG
+   volatility surface (overnight, 1-week and 2-week at-the-money volatility,
+   risk reversal and butterfly). The digital is taken as the slope of call
+   prices across strikes, so the skew is included. The pricer averages 1.4c
+   from eight Bloomberg OVML reference prices.
+2. **Settlement.** Contracts settle on the Pyth price feed. The scanner reads
+   that feed's opening hours, so a contract observed while the feed is shut is
+   priced to the feed's last print.
+3. **Worst case.** An edge has to survive alternative volatility inputs, no
+   skew, both ends of a spot-level band and, where a market maker is quoting
+   the ladder, the maker's own curve, after fees and a 2c allowance for pricer
+   error.
+4. **Stale orders.** Quotes left behind when spot moves are also found without
+   the model: a quote unchanged while spot ran through it, a quote out of line
+   with a tightly quoted neighbouring strike, or two legs that together cost
+   less than the $1 they must pay.
+5. **Sizing.** Quarter Kelly on the worst-case edge, capped per trade, per pair
+   and settlement, per settlement time, and by what the order book holds.
+6. **Execution.** Orders are immediate-or-cancel, so nothing is left resting.
+   Automatic sending fails closed: it stops if cash or positions cannot be
+   read, or if a fill does not show up as the expected position.
 
-```bash
-python scripts/fx_scan.py            # one pass: signals and order tickets (never trades)
-python scripts/fx_scan.py --score    # model vs Kalshi prices on settled contracts
-python scripts/fx_trade.py --dry-run # show the orders the tickets would send
-python scripts/fx_trade.py status    # cash, positions, resting orders
-python tests/test_fx_pricer.py       # pricer against eight Bloomberg OVML digitals
-python tests/test_fx_system.py       # sizing, tiers, feed hours, order rules
-```
-
-Needs LSEG Workspace running, `LSEG_APP_KEY` in `.env`, and `pip install -r requirements.txt`.
-No LSEG data is committed: `data/scans/` is ignored.
+The full design, its rules and its known gaps are in
+[`docs/SCANNER.md`](docs/SCANNER.md).
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| [`THESIS.md`](THESIS.md) | Why the mispricing exists, the digital pricing method, and what is / is not yet demonstrated |
-| [`STRATEGY.md`](STRATEGY.md) | Execution framework, structures, sizing and marking rules |
-| [`TRADE_LOG.md`](TRADE_LOG.md) | Chronological log of every order — filled, partial and cancelled |
+| [`THESIS.md`](THESIS.md) | Why the mispricing exists, the pricing method, and what has been demonstrated so far |
+| [`docs/SCANNER.md`](docs/SCANNER.md) | The automated scanner: pipeline, signal tiers, sizing and order rules |
+| [`STRATEGY.md`](STRATEGY.md) | Execution framework from the manual phase: structures, order rules, marking |
 | [`PNL.md`](PNL.md) | Position-level and cycle-level realised P&L |
-| [`docs/API_NOTES.md`](docs/API_NOTES.md) | Kalshi API reference: auth, the YES-centric order model, orderbook semantics |
-| [`docs/LESSONS.md`](docs/LESSONS.md) | Post-mortem — what worked, what cost money, what to change |
-| `src/fx_pricer.py`, `src/lseg_feed.py` | Current pricer (digital off the smile, variance clock, Pyth feed hours, Kelly) and the LSEG feed |
-| `scripts/fx_scan.py`, `scripts/fx_trade.py` | Current scanner and order tool, see [`docs/SCANNER.md`](docs/SCANNER.md) |
-| `src/fair_value.py` | September pricer, kept as the record of what was used then. Ignores the slope of the smile; superseded |
+| [`TRADE_LOG.md`](TRADE_LOG.md) | Chronological log of every order: filled, partial and cancelled |
+| [`docs/LESSONS.md`](docs/LESSONS.md) | Post-mortem of the first cycle: what worked, what cost money, what changed |
+| [`docs/API_NOTES.md`](docs/API_NOTES.md) | Kalshi API notes: authentication, the YES-centric order model, order book semantics |
+| `src/fx_pricer.py`, `src/lseg_feed.py` | Pricer (digital off the smile, variance clock, settlement-feed hours, Kelly) and the LSEG feed |
+| `scripts/fx_scan.py`, `scripts/fx_trade.py` | Scanner and order handling |
+| `scripts/export_history.py`, `scripts/pnl.py` | History export and P&L reconciliation |
+| `scripts/arb.py`, `scripts/replay.py`, `scripts/snapshot.py` | Riskless-arbitrage scan, offline replay of recorded order books, position marking at executable bids |
+| `src/fair_value.py`, `scripts/scan.py` | The September pricer and manual scanner, kept as the record of what was used then |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |
-| `scripts/` | History export, P&L reconciliation, live snapshot, ladder scan, offline replay |
-| `tests/` | 57 assertions on the pricer — measure, monotonicity, clock, fees, gate |
-| `data/` | CSV exports of fills and settlements, plus recorded order books |
+| `tests/` | Pricer checks against Bloomberg reference prices; sizing, tier, feed-hours and order-rule checks |
+| `data/` | Fills, settlements and recorded order books |
 
-## Setup
+## Running it
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
+cp .env.example .env                 # Kalshi key IDs and key paths, LSEG app key
 
-cp .env.example .env            # then fill in your key IDs and key paths
-python -c "import sys; sys.path.insert(0,'src'); from kalshi_client import Kalshi; print(Kalshi(trading=True).balance())"
+python tests/test_fx_pricer.py       # pricer against Bloomberg OVML reference prices
+python tests/test_fx_system.py       # sizing, tiers, feed hours, order rules
+python scripts/fx_scan.py            # one pass: signals and order tickets, sends nothing
+python scripts/fx_scan.py --score    # model against Kalshi prices on settled contracts
+python scripts/replay.py             # staleness detectors on recorded order books
+python scripts/export_history.py     # fills and settlements from the Kalshi API
+python scripts/pnl.py --fx           # the results table above
 ```
 
-Credentials are an API key ID paired with an RSA private key, created in Kalshi
-account settings. The key ID and its private key are a matched set — crossing
-two pairs returns `401 INCORRECT_API_KEY_SIGNATURE`.
-
-**No credentials are committed to this repository.** `.gitignore` excludes
-`*.key`, `*.pem` and `.env`; the client also accepts `KALSHI_*` environment
-variables so secrets need never touch disk. A read-only key is used for market
-data and a separate trading key for order entry, so research code cannot
-accidentally transmit an order.
-
-## Scope and honesty notes
-
-- **The thesis is documented but not yet validated.** Cycle 1 was entered
-  manually with no per-trade fair value recorded, so the +21.9% does not
-  demonstrate that option-implied pricing predicts Kalshi settlement. The
-  book-structure claims (flat blocks, impossible orderings) *are* confirmed on
-  recorded data via `scripts/replay.py`. See
-  [THESIS.md](THESIS.md#status-what-has-and-has-not-been-demonstrated).
-- **One settlement cycle is not a track record.** n=8 positions. The +21.9% is a
-  real, realised, verifiable number and it is also statistically meaningless as
-  evidence of edge. Treated here as an operational baseline, nothing more.
-- Open positions are marked by sweeping the bid ladder, never at mid. On thin
-  books mid-marking overstated this portfolio by up to $99 at one point; see
-  [`docs/LESSONS.md`](docs/LESSONS.md#marking).
+The scanner needs LSEG Workspace running on the same machine. No credentials or
+licensed market data are committed: `.env`, key files and `data/scans/` are
+ignored, and a read-only key is used for everything except order entry.
 
 ## Licence
 
-MIT — see [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).

@@ -125,7 +125,7 @@ a $1.00 payout. Full attribution in [`PNL.md`](PNL.md).
 
 ---
 
-## Cycle 2 — expiry Monday 28 September 2026 — OPEN
+## Cycle 2 — expiry Monday 28 September 2026
 
 Opening balance **$103.66**. Two settlement times and two new instrument types:
 **EUR/USD daily range buckets** (10:00 EDT) and **Treasury par-yield thresholds**
@@ -279,13 +279,13 @@ contract pays **6.3% of premium** in fees while a 90c contract pays 0.7%. Cheap
 out-of-the-money binaries — the ones this strategy targets for their payoff
 asymmetry — carry the heaviest proportional fee drag.
 
-### Outstanding
+### Outcome
 
 | | |
 |---|---|
-| 14:00 UTC legs (5) | **settled, +$67.38** — see below |
-| 19:30 UTC legs (4 rates) | open, $53.11 cost, max payout $271 |
-| Cash | $115.08 |
+| 14:00 UTC legs (5 FX) | settled, **+$67.38** — see below |
+| 19:30 UTC legs (4 Treasury yields) | settled, all four lost, **−$55.96** — see below |
+| Cash after cycle 2 | $115.08 |
 
 **No fair value was logged at entry for these trades either.** Prices were
 specified directly and the pricer was not run — vol inputs were not available.
@@ -321,6 +321,25 @@ was the second-most-likely of twelve cells, tabulated at **+$69.55 on premium
 with 29.4% probability**. The modal cell (43%, −$30.45) did not occur. One
 observation; recorded because the grid was drawn before the outcome, not after.
 
-**Still open:** the four rates legs settle at 19:30 UTC. All four were marked at
-2.5–9.5c mid at 14:20 UTC against entries of 11–33c — the market prices each at
-a 3–10% chance of paying. Carried at cost ($53.11) until settlement.
+### Settlement — 19:30 UTC legs (Treasury yields)
+
+The 10-year par yield printed **5.24%** and the 5-year **5.06%**, above all four
+strikes, so every leg expired worthless: $53.11 of premium and $2.85 of fees,
+**−$55.96**. Position-level detail is in [`PNL.md`](PNL.md).
+
+---
+
+## Cycle 3 — December 2026 — automated scanner
+
+From 24 December 2026 orders are chosen, sized and sent by the scanner
+(`scripts/fx_scan.py`, `scripts/fx_trade.py`; see
+[`docs/SCANNER.md`](docs/SCANNER.md)). Each order is logged with the model's
+fair value and worst-case edge at the moment it was sent.
+
+| Time (UTC) | Contract | Side | Order | Filled | Fair value | Worst-case edge | Result |
+|---|---|---|---|---|---|---|---|
+| 24 Dec 22:33 | USDCAD weekly, above 1.433 (25 Dec) | YES | 5 @ 95c, immediate-or-cancel | 5 @ 95.0c | 100c | +2.7c | **WIN**, settled 1.4347, **+$0.23** |
+
+The contract's observation time fell on Christmas Day, when the settlement feed
+is shut. Kalshi settled on the feed's last price before the close, as its rules
+state, which is what the scanner had priced.

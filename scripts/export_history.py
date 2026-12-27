@@ -6,8 +6,8 @@ Kalshi serves recent records from its live endpoints and moves older ones to
 a re-run can add rows but can never lose one. The CSVs are the source of truth
 for pnl.py, so the P&L is reconciled against the exchange's own records.
 
-Scope: FX and Treasury-yield contracts traded since PROJECT_START. The account
-has unrelated earlier history that does not belong in this repository.
+Scope: the FX and Treasury-yield contracts traded since PROJECT_START. Other
+markets on the account are outside this project.
 
 Kalshi has no historical settlements endpoint. Where a position's settlement
 record is no longer served, its row is rebuilt from the fills and the market's
