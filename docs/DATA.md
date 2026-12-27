@@ -10,59 +10,147 @@ What the project uses, where each piece comes from, and what is and is not in th
 | Order books recorded while trading in September 2026 | Kalshi API | Yes: `data/recorded_books.json`, replayed by `scripts/replay.py` |
 | Spot, forward points and implied volatility | LSEG Workspace (`src/lseg_feed.py`) | No: licensed |
 | Scanner output, order tickets and the order log | `scripts/fx_scan.py`, `scripts/fx_trade.py` | No: `data/scans/` holds LSEG values |
-| Historical order books for every FX contract | KacData (`scripts/kac_download.py`) | No: licensed |
+| Historical order books, trades and quotes for every FX contract | KacData (`scripts/kac_download.py`) | No: licensed |
+| How every FX contract settled | Kalshi public market data (`scripts/kalshi_outcomes.py`) | No: kept with the store it completes |
 
 Licensed data stays on the machine that downloaded it. `data/scans/` and `data/vendor/` are
-git-ignored, and the code that fetches and reads them is here so the data can be rebuilt by
-anyone with their own access.
+git-ignored. The code that fetches, checks and reads the data is here, so the store can be
+rebuilt by anyone with their own access.
 
-## Historical order books
+## The historical store
 
 Kalshi's API returns one-minute quotes, every trade and the result for a settled market, but
 not the order book as it stood at a past moment. A backtest needs that: the size available at
 a price decides how much of a signal could have been traded.
 
-KacData recorded every Kalshi order book from 8 September 2026. Its catalog lists 25,307 FX
-contracts in 40 series up to 25 December 2026. One file holds one contract for one UTC day:
-the book at the start of the day, then every change in order.
+KacData recorded every Kalshi order book from 8 September 2026. The store holds every FX
+contract from then to 25 December 2026:
 
-```
-data/vendor/kacdata/
-    markets.parquet                          KacData's catalog of recorded markets
-    manifest.csv                             one line per download request
-    l2/<YYYY>/<MM>/<DD>/<market_ticker>.parquet
-```
+| | |
+|---|---|
+| Contracts | 25,081, in 1,142 ladders across 39 series (27 currency pairs, daily and weekly) |
+| Order book files | 52,948, one per contract per UTC day, 1.39 GB |
+| Order book rows | 150 million snapshots and changes |
+| Minute table | 10.4 million rows, 63 MB |
+
+### Building it
 
 ```bash
-python scripts/kac_download.py --dry-run                 # count the files a run would fetch
-python scripts/kac_download.py --date 2026-09-22 --series KXUSDSEKAW
-python scripts/kac_download.py --from 2026-09-08 --max 500
+python scripts/kac_download.py --types l2,trades,ticker,lifecycle   # raw files; resumable, needs KACDATA_API_KEY in .env
+python scripts/kalshi_outcomes.py                                   # results and settlement values, no key needed
+python scripts/kac_build.py                                         # check every file and build the tables below
+python scripts/kac_build.py --verify 1500                           # compare the tables with a full replay
 ```
 
-The downloader is resumable and takes a hard budget (`--max`), because each file uses one
-unit of the account's download quota. It needs `KACDATA_API_KEY` in `.env`.
+Each step only does what is new, so the same four commands bring the store up to date.
 
-### Reading a file
+### Layout
 
-`src/kalshi_book.py` replays a file into the book at any moment:
+```
+data/vendor/
+    kacdata/
+        markets.parquet                              the vendor's catalog of recorded markets
+        manifest.csv                                 one line per download request
+        l2/<YYYY>/<MM>/<DD>/<market_ticker>.parquet       the book at the start of the day, then every change
+        trades/<YYYY>/<MM>/<DD>/<market_ticker>.parquet   every trade, with price and which side took
+        ticker/<YYYY>/<MM>/<DD>/<market_ticker>.parquet   best bid and offer, last price, volume, open interest
+        lifecycle/<YYYY>/<MM>/<DD>/markets_lifecycle.parquet   status changes for all markets that day
+        derived/
+            contracts.parquet                        one row per contract
+            files.parquet                            one row per order book file, with the result of each check
+            quotes_1m/<series>/<event_ticker>.parquet     top of book for one ladder, minute by minute
+            lifecycle.parquet                        created, opened, closed, determined, settled: FX only
+    kalshi/
+        outcomes.parquet                             result and settlement value per contract
+```
+
+### Tables
+
+`contracts.parquet`, one row per contract:
+
+| Column | Meaning |
+|---|---|
+| `market_ticker`, `event_ticker`, `series`, `pair` | Identity. An event is one ladder: one pair, one settlement time |
+| `frequency` | `daily` or `weekly` |
+| `kind`, `strike` | From the ticker: `above` a level, `between` two levels (strike is the middle), or `tail` |
+| `strike_type`, `floor_strike`, `cap_strike` | Kalshi's own definition of the contract |
+| `opens`, `settles` | Trading start and settlement time, UTC |
+| `result`, `settle_value`, `settled_at` | `yes` or `no`, the exchange rate it settled on, and when |
+| `volume` | Contracts traded over its life |
+| `days_recorded`, `book_changes` | Coverage in the order book files |
+
+`quotes_1m`, one row per contract per minute in which its book changed, showing the book at
+the end of that minute:
+
+| Column | Meaning |
+|---|---|
+| `minute`, `market_ticker` | Start of the minute, UTC |
+| `yes_bid`, `yes_bid_size` | Best bid for YES and the contracts there. Buying NO costs `1 - yes_bid` |
+| `yes_ask`, `yes_ask_size` | Best offer of YES and the contracts there |
+| `*_size_2c`, `*_size_5c` | Contracts within 2c and 5c of the best price on that side |
+| `changes` | Book changes in that minute |
+
+A missing price means that side of the book was empty. Prices are dollars, sizes contracts.
+
+### Reading it
 
 ```python
-import kalshi_book as kb
-from datetime import datetime
+import kac_store as ks
 
-rows = kb.read("data/vendor/kacdata/l2/2026/09/22/KXUSDBRLAW-26SEP25-5.0910.parquet")
-book = kb.book_at(rows, datetime(2026, 9, 22, 23, 19, 46))
-kb.offers(book, "no")        # [(price, size), ...] cheapest first
-kb.fill(book, "no", 20)      # contracts, average price and worst price for a $20 order
+ks.contracts()                                   # every contract, with result and settlement value
+ks.events(pair="USDSEK", frequency="weekly")     # one row per ladder
+ks.quotes("KXUSDSEKAW-26SEP25")                  # minute table for a whole ladder
+ks.ladder("KXUSDSEKAW-26SEP25", "2026-09-22 22:56")        # the ladder as it stood at one moment
+ks.book("KXUSDSEKAW-26SEP25-9.8070", "2026-09-22 22:56:39")  # every price level of one contract
+
+import kalshi_book as kb
+kb.offers(book, "yes")       # [(price, size), ...] cheapest first
+kb.fill(book, "yes", 20)     # contracts, average price and worst price for a $20 order
 ```
+
+`ladder()` uses only minutes that had fully finished by the time asked for, so a backtest
+built on it cannot see ahead. `book()` replays the raw file for the exact book at an exact
+second.
 
 A Kalshi book holds bids only. An offer to sell YES at p is a bid for NO at 1 - p, so the
 price to buy YES is 1 minus the best NO bid.
 
-### Check against real fills
+### Checks
 
-The recording was checked against this account's own trades. For each of the 14 orders that
-took a resting quote in September 2026, the rebuilt book showed at least the filled size at
-the filled price immediately beforehand, and a removal of exactly that size at that price
-within three seconds. `tests/test_kalshi_book.py` checks the replay logic on a hand-built
-recording.
+`scripts/kac_build.py` runs these on every order book file and records the result in
+`files.parquet`. On the store above, all 52,948 files pass all of them.
+
+| Check | Result |
+|---|---|
+| Readable, with the expected columns | 52,948 of 52,948 |
+| Starts with a full snapshot of the book | 52,948 of 52,948 |
+| Best YES bid and best NO bid never add to more than $1 | no file fails |
+| No change takes a price level below zero | no file fails |
+| Replaying the day's changes reproduces the vendor's end-of-day book | 52,948 of 52,948 |
+
+Further checks tie the store to things outside it:
+
+- **Against the minute table.** 1,333 randomly chosen minute rows were compared with an
+  independent full replay of the raw file (`--verify`): no differences.
+- **Against real fills.** For each of the 14 orders on this account that took a resting quote
+  in September 2026, the rebuilt book showed at least the filled size at the filled price
+  immediately beforehand, and a removal of exactly that size at that price within three
+  seconds.
+
+- **Results against settlement values.** For all 22,661 settled "above" contracts the result
+  equals whether the settlement value is above the strike, and for all 1,924 settled "between"
+  contracts whether it lies in the range.
+- **Results against a second source.** The result Kalshi's API gives equals the one in the
+  vendor's status files for all 24,921 settled contracts.
+
+Known gaps:
+
+- The catalog lists 53,278 contract-days on which a market was open. 330 of them (0.6%) have
+  no order book file.
+- 160 contracts dated 25 December 2026 had no result on Kalshi when the store was built.
+- The recording also picked up 226 listings that had settled long before it began (2023
+  markets Kalshi still broadcast). They are flagged `settled_before_recording` and left out by
+  `kac_store.contracts()`.
+
+`tests/test_kalshi_book.py` and `tests/test_kac_build.py` check the replay and the build on
+hand-built recordings, without any licensed data.
