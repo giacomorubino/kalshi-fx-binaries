@@ -26,7 +26,7 @@ FX contracts, as of 27 December 2026.
 | Fees paid | $3.90 (3.7% of capital deployed) |
 | Open positions | none |
 
-Regenerate with `python scripts/pnl.py --fx`. Position-level detail is in
+Regenerate with `python scripts/pnl.py`. Position-level detail is in
 [`PNL.md`](PNL.md); every order, including the ones that never filled, is in
 [`TRADE_LOG.md`](TRADE_LOG.md).
 
@@ -89,7 +89,7 @@ python scripts/fx_scan.py            # one pass: signals and order tickets, send
 python scripts/fx_scan.py --score    # model against Kalshi prices on settled contracts
 python scripts/replay.py             # staleness detectors on recorded order books
 python scripts/export_history.py     # fills and settlements from the Kalshi API
-python scripts/pnl.py --fx           # the results table above
+python scripts/pnl.py                # the results table above
 ```
 
 The scanner needs LSEG Workspace running on the same machine. No credentials or

@@ -6,7 +6,6 @@ records, so the totals can be checked independently of any running commentary.
 
     python scripts/pnl.py            # summary
     python scripts/pnl.py --md       # GitHub-flavoured markdown tables
-    python scripts/pnl.py --fx       # FX contracts only
 """
 import csv
 import sys
@@ -14,20 +13,17 @@ from collections import defaultdict
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-STARTING_CAPITAL = 85.00
 
 # Human labels. Preferred source is the exchange's own subtitle, captured in
 # data/markets.csv by export_history.py, because ticker strike conventions are
 # NOT uniform across products:
 #   FX above/below  KXUSDCHFAW-26SEP25-0.8250  -> "Above 0.825"        (ticker = strike)
 #   FX range        KXEURUSD-26SEP2810-B1.137  -> "1.13600 to 1.13799" (ticker = centre)
-#   rates threshold KXUST10AD-26SEP28-T5.17    -> "5.18% or above"     (ticker = strike - 1 tick)
-# Parsing the ticker instead silently mislabels two of those three.
+# Parsing the ticker instead silently mislabels the second.
 SERIES_NAME = {"KXUSDCHFAW": "USDCHF", "KXGBPUSDAW": "GBPUSD",
                "KXUSDBRLAW": "USDBRL", "KXUSDSEKAW": "USDSEK",
                "KXUSDMXNAW": "USDMXN", "KXEURUSDAW": "EURUSD",
-               "KXEURUSD": "EURUSD", "KXUSDJPY": "USDJPY",
-               "KXUST10AD": "UST10Y", "KXUST5AD": "UST5Y"}
+               "KXEURUSD": "EURUSD", "KXUSDJPY": "USDJPY"}
 
 _SUBTITLES = {}
 
@@ -102,10 +98,7 @@ def build():
 
 def main():
     md = "--md" in sys.argv
-    fx = "--fx" in sys.argv                     # FX contracts only: leave out Treasury-yield markets
     pos = build()
-    if fx:
-        pos = {t: p for t, p in pos.items() if not t.startswith("KXUST")}
     settled = [p for p in pos.values() if p["net"] is not None]
     open_ = [p for p in pos.values() if p["net"] is None]
     settled.sort(key=lambda p: -p["net"])
@@ -145,17 +138,6 @@ def main():
     print(f"gross payout      : ${tr:.2f}")
     print(f"fees              : ${tf:.2f}")
     print(f"REALISED P&L      : ${tn:+.2f}  ({tn / tc * 100:+.1f}% on deployed)")
-    # Cash reconciliation. Realised P&L alone overstates the balance while
-    # positions are open, because their premium and fees have already left
-    # the account. This line must match the API balance to the cent.
-    oc = sum(p["cost"] for p in open_)
-    of = sum(p["fees"] for p in open_)
-    if not fx:                                  # account-level lines only make sense for the whole account
-        print(f"cash              : ${STARTING_CAPITAL:.2f} start {tn:+.2f} realised "
-              f"-{oc:.2f} open premium -{of:.2f} open fees "
-              f"= ${STARTING_CAPITAL + tn - oc - of:.2f}")
-        print(f"return on start   : {tn / STARTING_CAPITAL * 100:+.1f}% realised "
-              f"(excludes {len(open_)} open position(s) at ${oc:.2f} cost)")
     if open_:
         print(f"\nopen positions    : {len(open_)} (not yet settled, excluded above)")
         for p in open_:

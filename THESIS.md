@@ -41,8 +41,8 @@ during cycle 1.
 
 ### 1. No market maker
 
-On pairs where a professional maker is present (USD/NOK, the 30Y Treasury yield
-ladder, GBP/USD near the money), quotes are smooth, spreads are uniform, and
+On pairs where a professional maker is present (USD/NOK, GBP/USD near the
+money), quotes are smooth, spreads are uniform, and
 prices sit within a cent of the option-implied value.
 
 On pairs with no maker (USD/SEK, USD/CHF, USD/BRL), the "ladder" is one

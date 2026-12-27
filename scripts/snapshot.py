@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from kalshi_client import Kalshi  # noqa: E402
 
 # Labelling lives in pnl.py so there is ONE implementation. Ticker strike
-# conventions differ by product (range tickers name the bucket centre, rates
-# tickers sit a tick below the stated strike), so both scripts read the
+# conventions differ by product (range tickers name the bucket centre), so
+# both scripts read the
 # exchange's own subtitle from data/markets.csv.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pnl import label, load_market_labels  # noqa: E402

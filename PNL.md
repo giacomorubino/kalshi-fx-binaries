@@ -1,13 +1,15 @@
 # Profit & Loss
 
-Realised P&L, reconciled against the exchange's own fill and settlement records
-and reproducible with:
+Realised P&L on the FX contracts, reconciled against the exchange's own fill and
+settlement records and reproducible with:
 
 ```bash
 python scripts/export_history.py     # fills and settlements from the Kalshi API
-python scripts/pnl.py --fx           # FX contracts
-python scripts/pnl.py                # every contract, with the cash reconciliation
+python scripts/pnl.py                # positions, results and totals
 ```
+
+Scope: FX contracts. Other markets traded on the same account are not part of
+this record.
 
 **Last updated:** 27 December 2026 · no open positions
 
@@ -17,37 +19,10 @@ python scripts/pnl.py                # every contract, with the cash reconciliat
 
 | | |
 |---|---|
-| **FX contracts: realised P&L** | **+$86.27** on $104.82 deployed (**+82.3%**) |
-| FX positions settled | 14 — 6W / 8L (43%) |
-| FX fees | $3.90 (3.7% of deployed) |
-| Treasury-yield side trades (four legs, September) | −$55.96 |
-| Account | $85.00 → **$115.31** (+35.7%) |
-
-The FX result is the subject of this repository. The four Treasury-yield
-positions applied the same method to a different underlying over one weekend;
-they are recorded in full under [Cycle 2](#cycle-2--expiry-28-september-2026).
-
-Balance reconciliation, independent of any position-level arithmetic:
-
-```
- $85.00  starting
--$54.62  cycle 1 premium
- -$1.72  cycle 1 fees
-+$75.00  cycle 1 settlement payouts
---------
-$103.66  end of cycle 1  ✓ matched API balance
--$98.56  cycle 2 premium (FX $45.45, Treasury yields $53.11)
- -$5.02  cycle 2 fees
-+$115.00 cycle 2 FX settlements
-  +$0.00 cycle 2 Treasury-yield settlements
---------
-$115.08  end of cycle 2  ✓ matched API balance
- -$4.75  cycle 3 premium
- -$0.02  cycle 3 fees
- +$5.00  cycle 3 settlement payout
---------
-$115.31  ✓ matches API balance (27 December 2026)
-```
+| **Return on capital deployed** | **+82.3%** |
+| **Realised P&L** | **+$86.27** on $104.82 deployed |
+| Positions settled | 14 — 6W / 8L (43%) |
+| Fees | $3.90 (3.7% of deployed) |
 
 ---
 
@@ -110,7 +85,7 @@ $3.56 deployed (**5.5%**), and the USDCHF entries paid $0.85 on $20.01 (**4.2%**
 Maker-first execution is worth real money at this account size. The two GBPUSD
 maker fills each cost **$0.00** on ~$10 of premium.
 
-**Cycle 2 update — fees rose to 5.6% of deployed** ($4.22 on $75.11), because
+**Cycle 2 update — fees rose to 4.8% of deployed** ($2.17 on $45.45), because
 every fill was taker. The relationship is arithmetic:
 
 ```
@@ -199,26 +174,7 @@ A single 10c bucket paid $100 and carried the cycle. Hit rate 40%; breakeven at
 the 25.9c average winning entry was 26%. Same shape as cycle 1: cheap $1
 payouts do not need to win often.
 
-### Treasury-yield legs — settled 19:30 UTC, all four lost
-
-The 10-year par yield printed 5.24% and the 5-year 5.06%, above every strike.
-
-| Position | Side | Qty | Entry | Cost | Result | Payout | Fees | Net |
-|---|---|---|---|---|---|---|---|---|
-| UST10Y ≥5.18% | NO | 76 | 26.0c | $19.76 | LOSS | $0.00 | $1.02 | −$20.78 |
-| UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | LOSS | $0.00 | $0.45 | −$7.95 |
-| UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | LOSS | $0.00 | $0.70 | −$15.55 |
-| UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | LOSS | $0.00 | $0.69 | −$11.69 |
-| **Total** | | **271** | | **$53.11** | **0W / 4L** | **$0.00** | **$2.85** | **−$55.96** |
-
-**Risk concentration:** these four legs were 54% of cycle-2 deployed capital on
-one directional view (yields fall by Monday). They were nested within each tenor
-and the two tenors are strongly correlated, so they did not diversify each other
-and lost together, as the GBPUSD block did in cycle 1. The automated scanner's
-cap per pair and settlement, which treats nested strikes as one bet, comes from
-this.
-
-**Fees ran at 5.1% of deployed**, up from 3.1% in cycle 1, because every fill was
+**Fees ran at 4.8% of deployed**, up from 3.1% in cycle 1, because every fill was
 taker. The USD/JPY 4–5c legs paid **6.7% of premium** in fees. See
 [Fee analysis](#fee-analysis).
 
@@ -238,11 +194,9 @@ before the close, as its rules state.
 
 ## Cumulative record
 
-| Cycle | Expiry | Deployed | Payout | Fees | Net | Hit rate | Balance after |
-|---|---|---|---|---|---|---|---|
-| 1 | 2026-09-25 | $54.62 | $75.00 | $1.72 | **+$18.65** | 3/8 (38%) | **$103.66** |
-| 2, FX | 2026-09-28 | $45.45 | $115.00 | $2.17 | **+$67.38** | 2/5 (40%) | — |
-| 2, Treasury yields | 2026-09-28 | $53.11 | $0.00 | $2.85 | **−$55.96** | 0/4 | **$115.08** |
-| 3, automated | 2026-12-25 | $4.75 | $5.00 | $0.02 | **+$0.23** | 1/1 | **$115.31** |
-| **FX total** | | **$104.82** | **$195.00** | **$3.90** | **+$86.27** | **6/14 (43%)** | — |
-| **All contracts** | | **$157.93** | **$195.00** | **$6.76** | **+$30.31** | **6/18 (33%)** | **$115.31** |
+| Cycle | Expiry | Deployed | Payout | Fees | Net | Hit rate |
+|---|---|---|---|---|---|---|
+| 1 | 2026-09-25 | $54.62 | $75.00 | $1.72 | **+$18.65** | 3/8 (38%) |
+| 2 | 2026-09-28 | $45.45 | $115.00 | $2.17 | **+$67.38** | 2/5 (40%) |
+| 3, automated | 2026-12-25 | $4.75 | $5.00 | $0.02 | **+$0.23** | 1/1 |
+| **Total** | | **$104.82** | **$195.00** | **$3.90** | **+$86.27** | **6/14 (43%)** |

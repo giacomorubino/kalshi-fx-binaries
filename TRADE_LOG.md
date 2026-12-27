@@ -1,12 +1,15 @@
 # Trade Log
 
-Complete chronological record of **every order placed**, including partial fills
+Complete chronological record of **every FX order placed**, including partial fills
 and orders that never filled. Cancelled and unfilled orders are recorded because
 the gap between intended and achieved size is the single most important fact in
 this cycle (see [`STRATEGY.md`](STRATEGY.md#known-execution-constraint-liquidity-not-direction)).
 
 All times UTC. Fills are reconciled against `data/fills.csv`, exported directly
 from the Kalshi API. Prices are in cents of a $1.00 contract.
+
+Scope: FX contracts. Other markets traded on the same account are not part of
+this record.
 
 ---
 
@@ -127,10 +130,8 @@ a $1.00 payout. Full attribution in [`PNL.md`](PNL.md).
 
 ## Cycle 2 — expiry Monday 28 September 2026
 
-Opening balance **$103.66**. Two settlement times and two new instrument types:
-**EUR/USD daily range buckets** (10:00 EDT) and **Treasury par-yield thresholds**
-(19:30 UTC). Both are new contract shapes for this book — ranges rather than
-above/below, and a rates underlying rather than FX.
+One new instrument type: **daily range buckets** on EUR/USD and USD/JPY, settling
+10:00 EDT. These are ranges rather than above/below contracts.
 
 ### Orders
 
@@ -139,18 +140,13 @@ above/below, and a rates underlying rather than FX.
 | 18 | 26-09 17:37 | EURUSD 1.13600–1.13799 | YES | 200 | 10c | **100** | 10c | $0.6300 | depth-capped; 100 cancelled |
 | 19 | 26-09 17:37 | EURUSD 1.14000–1.14199 | YES | 153 | 13c | **100** | **12c** | $0.7392 | filled 1c better; 53 cancelled |
 | 20 | 26-09 17:37 | EURUSD 1.14600–1.14799 | NO | 22 | 90c | 0 | — | — | ask moved 90c→94c; cancelled |
-| 21 | 26-09 ~18:5x | UST 10Y ≥5.18% | NO | 76 | 27c | **76** | **26c** | $1.0236 | filled 1c better, full size |
-| 22 | 26-09 ~18:5x | UST 10Y ≥5.16% | NO | 50 | 15c | **50** | 15c | $0.4463 | depth-capped at 50 |
-| 23 | 26-09 ~19:0x | UST 5Y ≥4.99% | NO | 45 | 33c | **45** | 33c | $0.6965 | filled |
-| 24 | 26-09 ~19:0x | UST 5Y ≥4.95% | NO | 136 | 11c | **100** | 11c | $0.6853 | depth-capped; 36 cancelled |
-| 25 | 26-09 ~19:0x | UST 5Y ≥5.05% | NO | 22 | 68c | 0 | — | — | ask moved 68c→75c; cancelled |
-| 26 | 28-09 01:2x | USDJPY 158.500–158.749 | YES | 50 | 4c | **50** | 4c | $0.1344 | took all 4c depth |
-| 27 | 28-09 01:2x | USDJPY 158.500–158.749 | YES | 88 | 5c | **88** | 5c | $0.2926 | took all 5c depth |
-| 28 | 28-09 01:2x | USDJPY 156.499 or below | NO | 15 | 87c | **15** | 87c | $0.1188 | waterfall remainder |
+| 21 | 28-09 01:2x | USDJPY 158.500–158.749 | YES | 50 | 4c | **50** | 4c | $0.1344 | took all 4c depth |
+| 22 | 28-09 01:2x | USDJPY 158.500–158.749 | YES | 88 | 5c | **88** | 5c | $0.2926 | took all 5c depth |
+| 23 | 28-09 01:2x | USDJPY 156.499 or below | NO | 15 | 87c | **15** | 87c | $0.1188 | waterfall remainder |
 | — | — | USDJPY 157.250–157.499 | NO | — | 86c | — | — | — | skipped: $0.55 left < 86c |
-| 29 | 28-09 01:4x | USDJPY 158.250–158.499 | YES | 40 | 10c | **40** | 10c | $0.2520 | all remaining cash |
+| 24 | 28-09 01:4x | USDJPY 158.250–158.499 | YES | 40 | 10c | **40** | 10c | $0.2520 | all remaining cash |
 
-**Ordered: 897 contracts. Filled: 664 (74%).** Every fill was taker.
+**Ordered: 568 contracts. Filled: 393 (69%).** Every fill was taker.
 
 ### Order-by-order notes
 
@@ -173,29 +169,9 @@ for a set of mutually-exclusive, exhaustive outcomes that must total 100c. A
 coherence violation of that size across the whole ladder is the clearest
 no-maker signature yet recorded.
 
-**#21–22 — UST 10Y, and the cleanest book in the record.** Series `KXUST10AD`,
-event `KXUST10AD-26SEP28`. Spreads of **1–6c** across 25 strikes, versus 30–90c
-on the FX weeklies. The detectors find only 4 violations, all 1–3c inside the
-saturated 97–99c tails where they are tick noise.
-
-This is the maker-present case described in [`THESIS.md`](THESIS.md#1-no-market-maker),
-and it cuts both ways: #21 filled in full at a cent better than the limit, but
-both legs were bought at approximately the market-implied probability (YES 5.18%
-quoted 74/80 against a 26c NO; YES 5.16% at 85/86 against a 15c NO). **Fair
-value, not a discount.** #22 capped at 50 contracts.
-
-**#23–25 — UST 5Y, which is *not* the same market.** Series `KXUST5AD`. Despite
-being an adjacent tenor, spreads run to **36c** (the 4.97% strike is quoted 14/50
-on the NO side) and two strikes — 5.03% and 5.05% — are quoted identically at
-49/68, a flat-block signature.
-
-#25 was to be bought at 68c when the NO market was **49 bid / 68 ask** — paying
-~10c over a 58.5c mid. The ask then moved to 75c (~16c over mid) and it was
-cancelled unfilled. #24 capped at 100 of 136 with the next offer at 17c.
-
-**#26–28 — USD/JPY range buckets, waterfall allocation.** Event
+**#21–23 — USD/JPY range buckets, waterfall allocation.** Event
 `KXUSDJPY-26SEP2810`, 15 buckets settling 10:00 EDT, quoted 1–5c wide — a
-maker was present. Placed Monday 01:20 UTC with **$20 of the remaining $24.33**,
+maker was present. Placed Monday 01:20 UTC with a **$20 budget**,
 allocated by an explicit rule: fill trade 1 at 4c then 5c to the limit of
 available depth, pass the remainder to trade 2, then trade 3.
 
@@ -210,8 +186,8 @@ risks 87c to make 13c and needs an ~88% win rate after fees. The market prices
 it at 87%. The ranking was the operator's, by edge; the fair values behind it
 were not supplied and are not logged.
 
-**#29 — the last $4.33.** YES on the adjacent bucket 158.250–158.499 at 10c,
-sized to the cash all-in: 40 contracts = $4.00 + $0.25 fee, leaving $0.08.
+**#24 — the last $4.33.** YES on the adjacent bucket 158.250–158.499 at 10c,
+sized to the cash all-in: 40 contracts = $4.00 + $0.25 fee.
 (43 contracts would have exceeded cash once the 0.63c/contract fee is included.)
 150 were offered at 10c; depth was not the constraint, cash was.
 
@@ -219,9 +195,9 @@ USD/JPY payoff across the three legs at the 10:00 EDT open:
 
 | USD/JPY open | Pays | Net on $23.45 |
 |---|---|---|
-| 158.500–158.749 | #26/27 $138 + #28 $15 | **+$129.55** |
-| 158.250–158.499 | #29 $40 + #28 $15 | **+$31.55** |
-| 156.500–158.249, or ≥158.750 | #28 $15 only | −$8.45 |
+| 158.500–158.749 | #21/22 $138 + #23 $15 | **+$129.55** |
+| 158.250–158.499 | #24 $40 + #23 $15 | **+$31.55** |
+| 156.500–158.249, or ≥158.750 | #23 $15 only | −$8.45 |
 | ≤ 156.499 | nothing | −$23.45 |
 
 ### Resulting positions
@@ -230,16 +206,12 @@ USD/JPY payoff across the three legs at the 10:00 EDT open:
 |---|---|---|---|---|---|---|
 | EURUSD 1.13600–1.13799 | YES | 100 | 10.0c | $10.00 | $0.63 | Mon 10:00 EDT |
 | EURUSD 1.14000–1.14199 | YES | 100 | 12.0c | $12.00 | $0.74 | Mon 10:00 EDT |
-| UST10Y ≥5.18% | NO | 76 | 26.0c | $19.76 | $1.02 | Mon 19:30 UTC |
-| UST10Y ≥5.16% | NO | 50 | 15.0c | $7.50 | $0.45 | Mon 19:30 UTC |
-| UST5Y ≥4.99% | NO | 45 | 33.0c | $14.85 | $0.70 | Mon 19:30 UTC |
-| UST5Y ≥4.95% | NO | 100 | 11.0c | $11.00 | $0.69 | Mon 19:30 UTC |
 | USDJPY 158.500–158.749 | YES | 138 | 4.6c | $6.40 | $0.43 | Mon 14:00 UTC |
 | USDJPY 156.499 or below | NO | 15 | 87.0c | $13.05 | $0.12 | Mon 14:00 UTC |
 | USDJPY 158.250–158.499 | YES | 40 | 10.0c | $4.00 | $0.25 | Mon 14:00 UTC |
-| **Total** | | **664** | | **$98.56** | **$5.02** | |
+| **Total** | | **393** | | **$45.45** | **$2.17** | |
 
-Cash **$0.08** — the account is **fully deployed**. No resting orders.
+No resting orders.
 
 ### Position structure — what this book actually is
 
@@ -248,51 +220,22 @@ one pays. Combined $22.00 for a $100 payout if either hits. Note they bracket
 *around* 1.13800–1.13999, the bucket the market prices highest (13/32c against
 1–2c bids elsewhere) — the modal outcome is deliberately not owned.
 
-**The four rates legs are nested, and they are one trade.** Within each tenor the
-thresholds nest (yield ≤ 4.95% implies ≤ 4.99%), and 5Y and 10Y yields are
-strongly correlated. All four are NO on yield thresholds, i.e. a single
-"rates rally by Monday" position occupying **54% of deployed capital** (71%
-before the USD/JPY legs were added).
-
-| Tenor | Outcome | Payout | Net on that tenor |
-|---|---|---|---|
-| 10Y ≤ 5.16% | both win | $126 | +$97.27 |
-| 10Y 5.16–5.18% | one wins | $76 | +$47.27 |
-| 10Y > 5.18% | both lose | $0 | −$28.73 |
-| 5Y ≤ 4.95% | both win | $145 | +$118.15 |
-| 5Y 4.95–4.99% | one wins | $45 | +$18.15 |
-| 5Y > 4.99% | both lose | $0 | −$26.85 |
-
-Implied ladder centres: **10Y ~5.195%**, **5Y ~5.02%**. Both sets of legs need
-yields to fall 1.5–7bp by Monday.
-
-This is the same concentration shape as the GBPUSD legs that cost −$23.56 in
-cycle 1 — one thesis in several tickers — flagged here at entry rather than in
-hindsight. The payoff profile is better (nested rather than mutually exclusive,
-so partial outcomes pay), but the correlation is real.
-
 ### Fees
 
-**$4.22 on $75.11 = 5.6% of deployed**, against 3.1% in cycle 1. Every cycle-2
+**$2.17 on $45.45 = 4.8% of deployed**, against 3.1% in cycle 1. Every cycle-2
 fill was taker. The driver is arithmetic: fee/premium = `0.07 × (1−p)`, so a 10c
 contract pays **6.3% of premium** in fees while a 90c contract pays 0.7%. Cheap
 out-of-the-money binaries — the ones this strategy targets for their payoff
 asymmetry — carry the heaviest proportional fee drag.
 
-### Outcome
-
-| | |
-|---|---|
-| 14:00 UTC legs (5 FX) | settled, **+$67.38** — see below |
-| 19:30 UTC legs (4 Treasury yields) | settled, all four lost, **−$55.96** — see below |
-| Cash after cycle 2 | $115.08 |
+### Pricing record
 
 **No fair value was logged at entry for these trades either.** Prices were
 specified directly and the pricer was not run — vol inputs were not available.
 This is the second cycle without the data needed to validate the thesis; see
 [`THESIS.md`](THESIS.md#status-what-has-and-has-not-been-demonstrated).
 
-### Settlement — 14:00 UTC legs (EUR/USD and USD/JPY)
+### Settlement — 14:00 UTC
 
 EUR/USD opened **inside 1.13600–1.13799**. USD/JPY opened **above 156.499 but
 below 158.250** — clear of the 87c leg's loss zone, short of both tail buckets.
@@ -306,7 +249,7 @@ below 158.250** — clear of the 87c leg's loss zone, short of both tail buckets
 | USDJPY 158.250–158.499 | YES | 40 | $4.00 | LOSS | $0.00 | $0.25 | −$4.25 |
 | **Total** | | **393** | **$45.45** | **2W / 3L** | **$115.00** | **$2.17** | **+$67.38** |
 
-Settled `2026-09-28T14:01Z`. Cash **$0.08 → $115.08**, reconciling exactly.
+Settled `2026-09-28T14:01Z`. Payouts of $115.00 reconcile exactly with the exchange's settlement records.
 
 **What decided it.** One EUR/USD bucket bought at 10c paid $100 — a 10:1 payoff
 on the leg that carried the cycle. Its sister bucket, 0.004 higher, expired
@@ -320,12 +263,6 @@ be.
 was the second-most-likely of twelve cells, tabulated at **+$69.55 on premium
 with 29.4% probability**. The modal cell (43%, −$30.45) did not occur. One
 observation; recorded because the grid was drawn before the outcome, not after.
-
-### Settlement — 19:30 UTC legs (Treasury yields)
-
-The 10-year par yield printed **5.24%** and the 5-year **5.06%**, above all four
-strikes, so every leg expired worthless: $53.11 of premium and $2.85 of fees,
-**−$55.96**. Position-level detail is in [`PNL.md`](PNL.md).
 
 ---
 

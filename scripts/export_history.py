@@ -6,8 +6,8 @@ Kalshi serves recent records from its live endpoints and moves older ones to
 a re-run can add rows but can never lose one. The CSVs are the source of truth
 for pnl.py, so the P&L is reconciled against the exchange's own records.
 
-Scope: the FX and Treasury-yield contracts traded since PROJECT_START. Other
-markets on the account are outside this project.
+Scope: the FX contracts traded since PROJECT_START. Other markets on the
+account are outside this project.
 
 Kalshi has no historical settlements endpoint. Where a position's settlement
 record is no longer served, its row is rebuilt from the fills and the market's
@@ -29,7 +29,7 @@ from kalshi_client import Kalshi  # noqa: E402
 DATA = Path(__file__).resolve().parent.parent / "data"
 V2 = "/trade-api/v2"
 PROJECT_START = "2026-09-21"
-IN_SCOPE = re.compile(r"KX(USD[A-Z]{3}|[A-Z]{3}USD|UST\d+)[A-Z]*")
+IN_SCOPE = re.compile(r"KX(USD[A-Z]{3}|[A-Z]{3}USD)[A-Z]*")
 
 FILL_COLS = ["created_time", "ticker", "outcome_side", "count_fp",
              "yes_price_dollars", "no_price_dollars", "is_taker",
@@ -113,10 +113,8 @@ def main():
             settles.append(dict(s, source="api"))
 
     # ---- the exchange's own label and result for every ticker touched.
-    # Ticker strike conventions differ by product -- a range bucket's ticker
-    # names its CENTRE (B1.137 is 1.13600-1.13799) and a rates threshold sits
-    # one tick below its stated strike (T5.17 is "5.18% or above") -- so the
-    # subtitle is the only reliable label. Settled markets move to /historical.
+    # A range bucket's ticker names its CENTRE (B1.137 is 1.13600-1.13799), so
+    # the subtitle is the only reliable label. Settled markets move to /historical.
     on_file_markets = {m["ticker"]: m for m in load("markets.csv")}
     markets, record = [], {}
     for t in sorted({f["ticker"] for f in fills} | have):

@@ -31,7 +31,7 @@ Fees are charged on every taker leg at 0.07*p*(1-p) and are included in every
 cost below. Depth is reported: an arb for 1 contract is not a trade.
 
     python scripts/arb.py
-    python scripts/arb.py --series KXUST10AD --event KXUST10AD-26SEP28
+    python scripts/arb.py --series KXEURUSD --event KXEURUSD-26SEP2810
 """
 import argparse
 import sys
@@ -45,8 +45,6 @@ from kalshi_client import Kalshi  # noqa: E402
 
 # series -> ("threshold" | "bucket")
 LADDERS = {
-    "KXUST10AD": "threshold",
-    "KXUST5AD": "threshold",
     "KXEURUSD": "bucket",
     "KXUSDJPY": "bucket",
 }
