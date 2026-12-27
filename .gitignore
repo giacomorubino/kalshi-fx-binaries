@@ -21,3 +21,6 @@ Thumbs.db
 
 # ---- licensed LSEG data and scan logs ----
 data/scans/
+
+# ---- licensed third-party data (not redistributable) ----
+data/vendor/

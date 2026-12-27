@@ -68,13 +68,15 @@ The full design, its rules and its known gaps are in
 | [`TRADE_LOG.md`](TRADE_LOG.md) | Chronological log of every order: filled, partial and cancelled |
 | [`docs/LESSONS.md`](docs/LESSONS.md) | Post-mortem of the first cycle: what worked, what cost money, what changed |
 | [`docs/API_NOTES.md`](docs/API_NOTES.md) | Kalshi API notes: authentication, the YES-centric order model, order book semantics |
+| [`docs/DATA.md`](docs/DATA.md) | Data sources, what is licensed and kept out of the repository, and the historical order book store |
 | `src/fx_pricer.py`, `src/lseg_feed.py` | Pricer (digital off the smile, variance clock, settlement-feed hours, Kelly) and the LSEG feed |
 | `scripts/fx_scan.py`, `scripts/fx_trade.py` | Scanner and order handling |
 | `scripts/export_history.py`, `scripts/pnl.py` | History export and P&L reconciliation |
 | `scripts/arb.py`, `scripts/replay.py`, `scripts/snapshot.py` | Riskless-arbitrage scan, offline replay of recorded order books, position marking at executable bids |
 | `src/fair_value.py`, `scripts/scan.py` | The September pricer and manual scanner, kept as the record of what was used then |
+| `scripts/kac_download.py`, `src/kalshi_book.py` | Historical order book download and replay, for backtesting fills against real depth |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |
-| `tests/` | Pricer checks against Bloomberg reference prices; sizing, tier, feed-hours and order-rule checks |
+| `tests/` | Pricer checks against Bloomberg reference prices; sizing, tier, feed-hours, order-rule and order book replay checks |
 | `data/` | Fills, settlements and recorded order books |
 
 ## Running it
@@ -85,6 +87,7 @@ cp .env.example .env                 # Kalshi key IDs and key paths, LSEG app ke
 
 python tests/test_fx_pricer.py       # pricer against Bloomberg OVML reference prices
 python tests/test_fx_system.py       # sizing, tiers, feed hours, order rules
+python tests/test_kalshi_book.py     # order book replay
 python scripts/fx_scan.py            # one pass: signals and order tickets, sends nothing
 python scripts/fx_scan.py --score    # model against Kalshi prices on settled contracts
 python scripts/replay.py             # staleness detectors on recorded order books
