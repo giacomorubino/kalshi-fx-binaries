@@ -20,15 +20,15 @@ python scripts/scan.py --help      # scan a live ladder against fair value
 
 ## Current standing
 
-FX contracts, as of 25 December 2026.
+FX contracts, as of 27 December 2026.
 
 | | |
 |---|---|
-| **Return on capital deployed** | **+86.0%** |
-| **Realised P&L** | **+$86.04** on $100.07 deployed |
-| Positions settled | 13: 5 win / 8 loss (38% hit rate) |
-| Fees paid | $3.89 (3.9% of capital deployed) |
-| Open positions | 1: USD/CAD weekly, cost $4.75 |
+| **Return on capital deployed** | **+82.3%** |
+| **Realised P&L** | **+$86.27** on $104.82 deployed |
+| Positions settled | 14: 6 win / 8 loss (43% hit rate) |
+| Fees paid | $3.90 (3.7% of capital deployed) |
+| Open positions | none |
 
 Regenerate with `python scripts/pnl.py --fx`. Position-level detail is in
 [`PNL.md`](PNL.md); every order, including the ones that never filled, is in
