@@ -4,6 +4,9 @@
     python scripts/bt_phase0.py parity     0.2  the replay against the live scanner's own log
     python scripts/bt_phase0.py parity --log-spot   the same with LSEG spot replaced by the spot the
                                            live scanner logged, to separate the code from the clock
+    python scripts/bt_phase0.py parity --ticks      the same with spot taken from LSEG's tick history:
+                                           the last quote at or before the logged second, which is
+                                           what the live scanner read. Needs Workspace running.
     python scripts/bt_phase0.py fills      0.3  the fill simulator against the account's real fills
 
 Detail tables go to data/vendor/backtest/phase0/ (git-ignored: they hold licensed values).
@@ -21,9 +24,37 @@ OUT = ROOT / "data" / "vendor" / "backtest" / "phase0"
 LAST_BOOK_DAY = "2026-12-25"                               # the order book store ends here
 
 
+def tick_spot(ld, c, ts, cache):
+    """(bid, ask, age in seconds) of the last LSEG quote at or before `ts`, from tick history, or None."""
+    key = (c, ts)
+    if key not in cache:
+        t = pd.Timestamp(ts).tz_convert("UTC").tz_localize(None)
+        got = None
+        for back in (3, 30, 240):                          # minutes; thin holiday markets can go quiet
+            try:
+                h = ld.get_history(universe=f"{c}=", interval="tick", start=(t - pd.Timedelta(minutes=back)).strftime("%Y-%m-%dT%H:%M:%S"),
+                                   end=(t + pd.Timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S"))
+            except Exception:
+                h = None
+            time.sleep(0.3)
+            if h is not None and len(h):
+                h = h[["BID", "ASK"]].apply(pd.to_numeric, errors="coerce").dropna()
+                h = h[h.index <= t]
+                if len(h):
+                    got = (float(h.BID.iloc[-1]), float(h.ASK.iloc[-1]), (t - h.index[-1]).total_seconds())
+                    break
+        cache[key] = got
+    return cache[key]
+
+
 def parity(a):
     """Re-price every ladder the live scanner logged, at the logged second, and compare."""
     from bt_feed import Replay
+    ld, ticks, no_tick = None, {}, 0
+    if a.ticks:
+        import lseg_feed
+        import lseg.data as ld
+        lseg_feed.connect()
     logs = [f for f in sorted((ROOT / "data" / "scans").glob("scan_2026-??-??.csv")) if f.stem[5:] <= LAST_BOOK_DAY]
     d = pd.concat([pd.read_csv(f) for f in logs], ignore_index=True)
     r = Replay(quality=False)                              # these logs predate the quote filter
@@ -36,6 +67,9 @@ def parity(a):
         try:
             und = g[g.sd_pct > 0]
             r.spot = (float(und.spot.iloc[0]),) * 2 if a.log_spot and len(und) else None
+            if a.ticks and len(und):
+                r.spot = tick_spot(ld, g.pair.iloc[0][3:] if g.pair.iloc[0].startswith("USD") else g.pair.iloc[0][:3], ts, ticks)
+                no_tick += r.spot is None
             rows, _ = r.price(ts, g.pair.iloc[0], ev, book_lag=1.0)
         except Exception as e:
             out += [dict(event=ev, ts=ts, ticker=t, error=f"{type(e).__name__}: {str(e)[:80]}") for t in g.ticker]
@@ -57,7 +91,11 @@ def parity(a):
     t = pd.DataFrame(out)
     OUT.mkdir(parents=True, exist_ok=True)
     t["seconds_after_bar"] = pd.to_datetime(t.ts, utc=True).dt.second + 60 * (pd.to_datetime(t.ts, utc=True).dt.minute % 15 > 0)
-    t.to_parquet(OUT / ("parity_log_spot.parquet" if a.log_spot else "parity.parquet"), index=False)
+    t.to_parquet(OUT / ("parity_log_spot.parquet" if a.log_spot else "parity_ticks.parquet" if a.ticks else "parity.parquet"), index=False)
+    if a.ticks:
+        ages = [v[2] for v in ticks.values() if v]
+        print(f"tick spot found for {len(ages)} of {len(ticks)} ladder-moments (minute bar used for the other {no_tick}); "
+              f"the quote was typically {pd.Series(ages).median():.1f}s old, 95% under {pd.Series(ages).quantile(0.95):.0f}s")
     ok = t[t.error.isna()].copy()
     ok["d_fair"] = (ok.fair - ok.fair_log).abs()
     ok["d_spot_bp"] = (ok.spot / ok.spot_log - 1).abs() * 1e4
@@ -75,6 +113,9 @@ def parity(a):
           f"with identical spot ({int((und.d_spot_bp < 0.05).sum())}): within 1c {(und[und.d_spot_bp < 0.05].d_fair <= 0.01).mean():.1%}")
     print("by pair, share within 1c:", ok.groupby("pair").apply(lambda x: round((x.d_fair <= 0.01).mean(), 3)).sort_values().head(8).to_dict())
     near = und.d_fair > 0.01
+    sg = (und.fair - und.fair_log)
+    print(f"signed fair-value gap on undecided rows, cents: mean {sg.mean() * 100:+.3f}, median {sg.median() * 100:+.3f}; "
+          f"replay higher on {(sg > 0.0005).mean():.0%}, lower on {(sg < -0.0005).mean():.0%}")
     print(f"undecided rows off by more than 1c: {int(near.sum())}; their median forecast spread {und[near].sd.median():.3f}% against {und[~near].sd.median():.3f}% for the rest; "
           f"their median spot gap {und[near].d_spot_bp.median():.2f} bp")
     if a.log_spot:
@@ -113,5 +154,6 @@ if __name__ == "__main__":
     ap.add_argument("check", choices=["parity", "fills"])
     ap.add_argument("--max", type=int, default=0, help="parity: sample about this many ladder-moments")
     ap.add_argument("--log-spot", action="store_true", help="parity: use the spot the live scanner logged")
+    ap.add_argument("--ticks", action="store_true", help="parity: use LSEG tick history for spot")
     a = ap.parse_args()
     {"parity": parity, "fills": fills}[a.check](a)

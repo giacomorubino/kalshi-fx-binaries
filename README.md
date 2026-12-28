@@ -102,7 +102,7 @@ The full design, its rules and its known gaps are in
 | `scripts/arb.py`, `scripts/replay.py`, `scripts/snapshot.py` | Riskless-arbitrage scan, offline replay of recorded order books, position marking at executable bids |
 | `src/fair_value.py`, `scripts/scan.py` | The September pricer and manual scanner, kept as the record of what was used then |
 | `scripts/kac_download.py`, `scripts/kalshi_outcomes.py`, `scripts/kac_build.py` | Historical store: download every recorded FX order book, fetch how each contract settled, check every file and build the analysis tables |
-| `src/bt_feed.py`, `src/bt_fill.py`, `src/bt_stats.py`, `scripts/bt_phase0.py` | Backtest: the live scanner's own code run at any past moment from the stores, a fill simulator against recorded order books, and scoring with day-level resampling and overfitting corrections |
+| `src/bt_feed.py`, `src/bt_fill.py`, `src/bt_stats.py`, `scripts/bt_phase0.py`, `scripts/bt_inputs.py` | Backtest: the live scanner's own code run at any past moment from the stores, a fill simulator against recorded order books, and scoring with day-level resampling and overfitting corrections |
 | `scripts/lseg_history.py`, `src/lseg_store.py` | LSEG spot and option quotes, minute by minute, and a reader that returns them as the scanner would have seen them at any past moment |
 | `src/kac_store.py`, `src/kalshi_book.py` | Reading the store: a ladder or a full book at any past moment, and the fill an order of a given size would have got |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |

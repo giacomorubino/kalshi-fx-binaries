@@ -49,7 +49,7 @@ class Replay:
         self.quality = quality
         self.sched = self._schedules() if sched is None else sched
         self.now = self.book_time = None
-        self.spot = None                               # set to (bid, ask) to override LSEG spot, for diagnosis only
+        self.spot = None                               # (bid, ask) or (bid, ask, age in seconds) to use in place of the store's spot
         self._stats = {}
         S.get, S.books = self._get, self._books        # the scanner now reads the stores
 
@@ -95,7 +95,9 @@ class Replay:
         except FileNotFoundError:
             return None
         if q and self.spot:
-            q["spot_bid"], q["spot_ask"] = self.spot
+            q["spot_bid"], q["spot_ask"] = self.spot[:2]
+            if len(self.spot) > 2:
+                q["spot_age_s"] = self.spot[2]
         if q and deep:                                 # as live: a wide quote also gets its recent range
             st = self.stats(c)
             d = st["realised_day"] if st else 0.005

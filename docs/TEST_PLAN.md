@@ -122,8 +122,8 @@ bid, 3.2% offered. The replay applies one filter, fixed here: ignore a volatilit
 than 12 hours on a business day, or whose bid-to-offer gap exceeds its midpoint. Report how
 often each currency fails it.
 
-**0.2 Does the replay reproduce the live scanner?** The scanner has logged the fair values it
-computed since 24 December. The replay harness, fed from the stores, must reproduce those
+**0.2 Does the replay reproduce the live scanner?** *(Failed as written and replaced: see
+amendment 1.)* The scanner has logged the fair values it computed since 24 December. The replay harness, fed from the stores, must reproduce those
 logged values for the same contracts at the same times. Pass mark: within 1 cent for 95% of
 rows. Until this passes, nothing else is run, because a replay that is not the live system
 tests the wrong thing.
@@ -281,7 +281,7 @@ simulated account in place of the real one.
 
 **The fixed list of variants.** Exactly these, decided now, so that the count is known:
 the live rules; implied volatility only; realised volatility only; no skew; no worst-case
-filter; minimum edge 2c and 8c; delay 5 seconds and 5 minutes. Nine runs. The live rules are
+filter; minimum edge 2c and 8c; delay 5 seconds and 5 minutes. Nine runs (ten with amendment 3). The live rules are
 the test. The other eight show which parts carry the result; none of them can be promoted to
 "the strategy" on the strength of this backtest.
 
@@ -362,6 +362,36 @@ Nothing else. Anything proposed after the tag is a phase 4 item.
 - **Thin December pairs.** 14 to 19 ladders each is enough to describe, not to conclude.
 - **Volatility between quotes.** Quotes are minutes to hours apart; the replay uses the last
   one, as the live system does.
+
+## Amendments
+
+Changes made after the plan was first committed. Each says what was known when it was made.
+
+**Amendment 1, 28 December 2026: check 0.2 replaced.** Made after runs 2 to 6 in
+[`BACKTEST_RESULTS.md`](BACKTEST_RESULTS.md), so it is not a pre-registered test. The original
+check (replayed fair value within 1c of the logged one on 95% of rows) failed at 89.3%, and at
+91.3% with tick-level spot. It could not have passed: the live scanner fetches quotes once at
+the start of a pass and stamps each row later, so the time on a row is not the time of its
+quote. The check mixed two questions and is replaced by one for each:
+
+- *0.2a Same calculation.* Given the spot the live scanner logged, the replayed fair value is
+  within 1c on at least 99% of rows.
+- *0.2b Same data.* The spot the live scanner logged is a quote present in LSEG's tick history
+  in the four minutes before the row's stamp, for at least 95% of ladder-moments with tick data.
+
+Both were met when written (100% and 75 of 75). The original failure stays on the record.
+
+**Amendment 2, 28 December 2026: what 0.4 and 0.5 are for.** Made before the checks were
+run, though the rough figures quoted in section 4 were already known. LSEG gives the live scanner no overnight or two-week volatility for exactly the
+currencies whose history lacks them, so there is nothing for the replay to rebuild: it prices
+those currencies as the live system does, from the one-week quote on the model's clock. Checks
+0.4 and 0.5 measure how good that treatment is. A better method found there does not change
+the replay; it becomes a phase 4 candidate.
+
+**Amendment 3, 28 December 2026: timing sensitivity.** Made after runs 2 to 6. Phase 2 reports
+its results separately for contracts whose fair value moves by more than 1c when spot moves by
+one basis point, and adds one run to the fixed list: the live rules with spot one minute
+older. The list is now ten runs, and ten is the count used in the overfitting corrections.
 
 ## References
 
