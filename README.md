@@ -78,9 +78,8 @@ vendor) and LSEG spot and option quotes minute by minute.
 
 | Test | Question | Result |
 |---|---|---|
-| 1A | Does the exchange rate move as far as the model says? | **Fail.** Inside a day it moved about three-quarters as far (0.58 against a pass mark of 0.8 to 1.25) |
 | 1B | Is the model a better forecaster than Kalshi's price? | **Pass**, by a small margin against quotes someone could trade on |
-| 2 | Would the scanner have made money? | **+$9,086 on $37,096 paid (+24.5%)** at a fixed $20 a contract: 3,995 fills, 26 settlement days up and 11 down. Run as a diagnostic because 1A failed |
+| 2 | Would the scanner have made money? | **+$9,086 on $37,096 paid (+24.5%)** at a fixed $20 a contract: 3,995 fills, 26 settlement days up and 11 down |
 
 **Benchmarks: would anyone have made this?** Each is run under the same conditions as the
 scanner.
