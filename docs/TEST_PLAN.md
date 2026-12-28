@@ -393,6 +393,26 @@ its results separately for contracts whose fair value moves by more than 1c when
 one basis point, and adds one run to the fixed list: the live rules with spot one minute
 older. The list is now ten runs, and ten is the count used in the overfitting corrections.
 
+**Amendment 4, 28 December 2026: phase 1 choices, and tables added after the first run.**
+Two parts, made at different times.
+
+*Fixed in the code before run 10, where the plan left a choice open.* Horizons scored are 30
+minutes, 2, 6, 24 and 72 hours before settlement (the plan listed the first four; 72 hours was
+added for the weekly ladders). 1A is reported at those horizons, not in the four bands the
+plan described. "Main pairs" in the 1A pass mark was never listed; the headline uses every
+pair with ladders in the period except USD/INR, USD/IDR and USD/MYR (no quote near
+settlement), with USD/BRL, USD/CNY and USD/PHP counted only when spot is under ten minutes
+old. The 1B headline contract is the two-sided one whose average of model probability and
+Kalshi mid is nearest 50%. A quote counted as two-sided when it had a bid and an offer.
+
+*Added after run 10, knowing its results* (1A failed at 0.576, 1B passed at -0.0286). Run 10
+showed that 40% of quotes with a bid and an offer are wider than 50c, placeholders whose
+midpoint is not a forecast. Every 1B and 1C table is therefore repeated for quotes no
+wider than 20c and no wider than 10c, the 1D placebos are scored on quotes no wider than 20c, and 1A also reports the variance of standardised moves
+under each volatility forecast. These are not pre-registered. The pass marks and the numbers
+they are judged on are unchanged; the added tables cut the model's measured advantage, they do
+not add to it.
+
 ## References
 
 - Bailey, Borwein, López de Prado and Zhu (2017), "The probability of backtest overfitting", *Journal of Computational Finance*.

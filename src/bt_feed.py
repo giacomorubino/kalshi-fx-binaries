@@ -39,14 +39,19 @@ def settle_time(closes):
 
 
 class Replay:
-    def __init__(self, quality=True, sched=None):
+    def __init__(self, quality=True, sched=None, books="l2"):
+        """books: "l2" replays the recorded order book at every call; "none" gives the scanner empty
+        books, which leaves every fair value unchanged and is far quicker when only the model's
+        probabilities are wanted (the Kalshi quotes are then joined from the minute table)."""
         c = ks.contracts()
         c = c[c.strike_type.notna()]
         self.events = {e: g.sort_values("floor_strike") for e, g in c.groupby("event_ticker")}
         ev = c.groupby(["event_ticker", "pair"], as_index=False).agg(opens=("opens", "min"), closes=("settles", "max"))
         ev["T"] = ev.closes.map(settle_time)
+        ev["Tts"] = ev["T"].map(pd.Timestamp)
         self.ladder_table = ev
-        self.quality = quality
+        self.quality, self.book_mode = quality, books
+        self.lseg_shift = timedelta(0)                 # placebo only: read LSEG as it stood this long before `now`
         self.sched = self._schedules() if sched is None else sched
         self.now = self.book_time = None
         self.spot = None                               # (bid, ask) or (bid, ask, age in seconds) to use in place of the store's spot
@@ -72,6 +77,8 @@ class Replay:
 
     def _books(self, tickers):
         """{ticker: (YES bids, NO bids)} best first, every price level, as recorded at book_time."""
+        if self.book_mode == "none":
+            return {}
         when, out = pd.Timestamp(self.book_time), {}
         naive = when.tz_convert("UTC").tz_localize(None).to_pydatetime()
         for t in tickers:
@@ -91,7 +98,7 @@ class Replay:
 
     def quotes(self, c, deep=False):
         try:
-            q = ls.quotes_at(c, self.now, quality=self.quality)
+            q = ls.quotes_at(c, self.now - self.lseg_shift, quality=self.quality)
         except FileNotFoundError:
             return None
         if q and self.spot:
@@ -121,7 +128,7 @@ class Replay:
         now = pd.Timestamp(now)
         t = self.ladder_table
         lo, hi = timedelta(minutes=S.CFG["min_minutes"]), timedelta(days=S.CFG["max_days"])
-        t = t[(t.opens <= now) & (t.closes.map(settle_time).map(pd.Timestamp) - now > lo) & (t.closes.map(settle_time).map(pd.Timestamp) - now < hi)]
+        t = t[(t.opens <= now) & (t.Tts - now > lo) & (t.Tts - now < hi)]
         return [(p, e, T) for p, e, T in zip(t.pair, t.event_ticker, t["T"])]
 
     def pooled(self, ccys):

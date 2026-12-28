@@ -16,8 +16,16 @@ Every run is listed, including the ones that failed.
 | 7 | 28 Dec 2026 09:24 | same | Input checks 0.1, 0.4 to 0.8 | all | Stopped by a code error before any output |
 | 8 | 28 Dec 2026 09:25 | same | Input checks 0.1, 0.4 to 0.8 | 8 Sep to 25 Dec | See below. Settlement gap measured against the wrong minute |
 | 9 | 28 Dec 2026 09:28 | same | Input checks, settlement gap measured against the last quote before settlement | 8 Sep to 25 Dec | See below |
+| 10 | 28 Dec 2026 09:37 | `backtest-v1` + phase 1 code | 1A, 1B, 1C | development: 393 ladders settling 8 Sep to 29 Oct | **1A fail**: 0.576, pass mark 0.8 to 1.25. **1B pass** as pre-registered: -0.0286, interval -0.0407 to -0.0171 |
+| 11 | 28 Dec 2026 09:46 | same, with tables added after run 10 (amendment 4) | 1A to 1C repeated; quotes split by width, calibration under each volatility forecast | same | Pre-registered numbers unchanged. 1B with quotes no wider than 20c: -0.0116 (-0.0207 to -0.0019); 10c: -0.0090 (-0.0180 to +0.0004) |
+| 12 | 28 Dec 2026 09:47 | same | 1D placebo build, LSEG as it stood 24 hours earlier | same | 385 of 393 ladders priced |
+| 13 | 28 Dec 2026 09:53 | same | 1D placebo build, each pair given another pair's moves, six hours before only | same | 389 of 393 ladders priced |
+| 14 | 28 Dec 2026 09:54 | same | 1D placebo scores | same | Both lose to Kalshi's price: +0.0677 and +0.1543 |
 
-No test that uses an outcome (phases 1 to 3) has been run.
+Before run 10 the phase 1 build was tried on seven ladders to check that the code ran; nothing was scored from it.
+
+Phase 1 has been run on the development period only. No phase 2 or phase 3 test has been run and
+the holdout has not been opened.
 
 ## Phase 0.3: the fill simulator against real fills
 
@@ -197,7 +205,198 @@ assumption, not a measurement: with a 10 percentage point rate gap the one-week 
 0.19% from spot, about 0.09 of the one-week forecast spread, worth at most 3.4c on an
 at-the-money weekly contract. Over a daily ladder's 7.5 hours it is 0.009% and negligible.
 
+## Phase 1 on the development period: are the probabilities right?
+
+```
+python scripts/bt_phase1.py build --period development
+python scripts/bt_phase1.py score --period development
+python scripts/bt_phase1.py build --period development --shift-hours 24
+python scripts/bt_phase1.py build --period development --swap
+python scripts/bt_phase1.py placebo --period development
+```
+
+Development period only: ladders settling 8 September to 29 October 2026. 393 ladders, 37
+settlement days, 11 currency pairs, priced every quarter hour from listing to settlement
+(44,500 ladder-moments, 1,043,634 contract prices). No trading is simulated in this phase. The
+holdout (1 November onwards) has not been opened.
+
+| Test | Pass mark | Result | |
+|---|---|---|---|
+| 1A Does the rate move as far as the model says? | 0.8 to 1.25, interval includes 1 | 0.576, interval 0.403 to 0.772 | **Fail** |
+| 1B Is the model a better forecaster than Kalshi's price? | negative, interval excludes zero | -0.0286, interval -0.0407 to -0.0171 | **Pass**, but most of the margin comes from placeholder quotes (below) |
+| 1C Does Kalshi's price move toward the model? | none | 4% of the gap in 15 minutes, 24% in 4 hours | measurement |
+| 1D Placebos | the model should lose its advantage | it does, in both | as expected |
+
+"Interval" is a 90% interval from resampling whole settlement days, as everywhere in the plan.
+
+### 1A: the model expects bigger moves than happened
+
+At each time, the model has a forecast spread for where the rate will be at settlement (its
+standard deviation). A *standardised move* is the move that then happened divided by that
+spread. If the spread is right, standardised moves have variance 1. Below 1 means the rate
+moved less than the model said.
+
+| Hours before settlement | Moves | Days | Variance | 90% interval | Share beyond 2 spreads (4.6% expected) |
+|---|---|---|---|---|---|
+| 0.5 | 356 | 37 | 0.495 | 0.394 to 0.609 | 2.5% |
+| 2 | 393 | 37 | 0.474 | 0.356 to 0.609 | 1.5% |
+| **6 (headline)** | 393 | 37 | **0.576** | 0.403 to 0.772 | 2.3% |
+| 24 | 137 | 30 | 0.460 | 0.333 to 0.648 | 2.2% |
+| 72 | 89 | 13 | 1.122 | 0.727 to 1.651 | 4.5% |
+
+A variance of 0.576 means the rate moved about three-quarters as far as the model expected
+(the square root of 0.576 is 0.76). The plan called a variance above 1 the dangerous
+direction; this failure is in the other direction, but it is a failure of the pass mark and
+is recorded as one.
+
+It is not one pair. Every pair is below 1 at the headline horizon: USD/MXN 0.18, USD/SEK 0.40,
+NZD/USD 0.42, AUD/USD 0.43, USD/NOK 0.46, USD/JPY 0.48, GBP/USD 0.54, USD/BRL 0.62, EUR/USD
+0.78, USD/CAD 0.82, USD/CHF 0.86. The pass mark says "main pairs" without listing them; the
+headline uses all eleven, and the seven majors alone give 0.60.
+
+The same calculation under other volatility forecasts (added after run 10, see amendment 4):
+
+| Hours before | Model (overnight and one-week quotes on its clock) | One-week quote only | Recent realised movement | Half and half |
+|---|---|---|---|---|
+| 0.5 | 0.49 (0.40 to 0.61) | 0.57 (0.46 to 0.69) | 0.87 (0.69 to 1.08) | 0.59 (0.48 to 0.73) |
+| 2 | 0.47 (0.36 to 0.61) | 0.55 (0.41 to 0.72) | 0.93 (0.72 to 1.17) | 0.57 (0.44 to 0.73) |
+| 6 | 0.58 (0.40 to 0.78) | 0.75 (0.45 to 1.13) | 1.13 (0.75 to 1.65) | 0.72 (0.49 to 1.00) |
+| 24 | 0.46 (0.34 to 0.65) | 0.64 (0.48 to 0.86) | 0.88 (0.70 to 1.14) | 0.55 (0.41 to 0.76) |
+| 72 | 1.12 (0.73 to 1.64) | 1.00 (0.67 to 1.43) | 1.29 (0.86 to 1.84) | 1.14 (0.75 to 1.65) |
+
+Three things follow.
+
+- A forecast built from how much the rate had recently been moving was about right in this
+  period (0.87 to 1.13 out to 24 hours). The measurement itself is therefore not the problem.
+- Option-implied volatility was high relative to what happened. Over these weeks the model's
+  forecast variance was typically 1.7 to 2.1 times the variance realised, more than the usual
+  gap between implied and realised volatility.
+- The model's own curve is further out than the one-week quote alone. Where an overnight quote
+  was available the variance of standardised moves was 0.49; where it was not, 0.65.
+
+What it does to contract prices: a spread that is too wide puts too much probability on far
+strikes and too little on near ones. The model undervalues favourites and overvalues
+longshots. The 1B tables show it: contracts Kalshi priced at 85c to 95c paid 91.7% of the
+time and the model said 86.2%; those priced above 95c paid every time and the model said 95.4%.
+
+What is not known: whether this is the period or the method. Thirty-seven days in a calm
+stretch can produce it. The holdout would say, and stays sealed.
+
+### 1B: the model beats Kalshi's midpoint, by less than the headline says
+
+The *Brier score* is the average squared gap between a forecast probability and what happened
+(0 is perfect; always saying 50% scores 0.25). The headline takes one contract per ladder, six
+hours before settlement, and compares the model with the midpoint of Kalshi's bid and offer.
+
+| | Ladders | Model | Kalshi mid | Difference | 90% interval |
+|---|---|---|---|---|---|
+| **As pre-registered**: any quote with a bid and an offer | 264 | 0.2090 | 0.2376 | **-0.0286** | -0.0407 to -0.0171 |
+| Quotes no wider than 20c | 143 | 0.1690 | 0.1805 | -0.0116 | -0.0207 to -0.0019 |
+| Quotes no wider than 10c | 118 | 0.1420 | 0.1510 | -0.0090 | -0.0180 to +0.0004 |
+
+The pre-registered test passes. The two rows under it were added after seeing run 10, because
+run 10 showed what "a bid and an offer" lets in. Only 28% of contract observations have both,
+and of those 40% are wider than 50c: a quote of 1c bid, 99c offered has a midpoint of 50c,
+which nobody is forecasting. Scoring the model against that midpoint flatters the model.
+Against quotes someone could trade on, the model is still ahead, by about a third of the
+headline margin, and at 10c the interval reaches zero.
+
+By horizon with quotes no wider than 20c, one contract per ladder:
+
+| Hours before | Ladders | Model | Kalshi mid | Difference | 90% interval |
+|---|---|---|---|---|---|
+| 0.5 | 101 | 0.1724 | 0.1798 | -0.0074 | -0.0183 to +0.0050 |
+| 2 | 126 | 0.1876 | 0.1910 | -0.0033 | -0.0172 to +0.0109 |
+| 6 | 143 | 0.1690 | 0.1805 | -0.0116 | -0.0207 to -0.0019 |
+| 24 | 57 | 0.1499 | 0.1564 | -0.0065 | -0.0221 to +0.0087 |
+| 72 | 73 | 0.2342 | 0.2520 | -0.0178 | -0.0356 to +0.0007 |
+
+The model is ahead at every horizon, and only at six hours is the gap clear of zero. Taking
+every contract with a quote no wider than 20c at six hours (1,200 contracts, 36 days) gives
+0.0646 against 0.0727, difference -0.0081, interval -0.0119 to -0.0033.
+
+Where the gap comes from (quotes no wider than 20c, six hours before). *Reliability* asks
+whether things called 80% happen 80% of the time (0 is perfect). *Resolution* asks whether
+the forecast separates winners from losers (higher is better).
+
+| | Reliability | Resolution |
+|---|---|---|
+| Model | 0.0010 | 0.1200 |
+| Kalshi mid | 0.0038 | 0.1151 |
+
+Kalshi's price by band against how often the contract paid (quotes no wider than 20c, all
+horizons):
+
+| Kalshi mid | Observations | Average mid | Paid | Model said |
+|---|---|---|---|---|
+| up to 5c | 846 | 2.5% | 0.6% | 2.4% |
+| 5c to 15c | 896 | 9.9% | 7.3% | 10.5% |
+| 15c to 30c | 592 | 22.0% | 23.6% | 21.6% |
+| 30c to 50c | 642 | 40.1% | 53.7% | 41.5% |
+| 50c to 70c | 463 | 58.8% | 69.5% | 59.5% |
+| 70c to 85c | 233 | 78.5% | 74.2% | 67.4% |
+| 85c to 95c | 301 | 90.9% | 91.7% | 86.2% |
+| above 95c | 337 | 96.8% | 100.0% | 95.4% |
+
+Cheap contracts paid less often than their price (the favourite and longshot pattern known
+from other Kalshi markets), and the model shares the error at the cheap end. These bands hold
+many strikes from the same ladders and days, so they are far fewer independent observations
+than the counts suggest.
+
+A regression of the outcome on both forecasts put a weight of 1.28 on the model (0.88 to
+1.95) and -0.02 on Kalshi's price (-0.50 to 0.37). It was run on every quote with a bid and
+an offer, placeholders included, so it overstates the model's case in the same way as the
+headline and should not be leaned on.
+
+By pair with quotes no wider than 20c, the difference favours the model in each: EUR/USD
+-0.0037 and USD/JPY -0.0034, which hold most of the tradable quotes, GBP/USD -0.0095, USD/SEK
+-0.0116, USD/MXN -0.0177, USD/BRL -0.1828 on two ladders.
+
+### 1C: Kalshi's price drifts toward the model, slowly
+
+For quotes no wider than 20c with a midpoint between 5c and 95c, sampled on the hour: of the
+gap between the model and Kalshi's midpoint now, how much has the midpoint closed later?
+
+| Later by | Observations | Days | Share of gap closed | 90% interval | Typical gap |
+|---|---|---|---|---|---|
+| 15 minutes | 76,437 | 36 | 4.2% | 2.5% to 6.3% | 4.7c |
+| 60 minutes | 73,516 | 36 | 7.2% | 4.9% to 9.5% | 4.6c |
+| 240 minutes | 65,441 | 36 | 23.8% | 15.0% to 33.2% | 4.4c |
+
+The drift is in the model's direction and clear of zero at every horizon. It is slow: most of
+a gap is still there four hours later. Quotes that had not changed for half an hour close the
+gap at about the same rate as fresh ones (3.4%, 4.6% and 20.5%), so in this period the gap was
+mostly a standing disagreement and not a stale order waiting to be hit. Both prices are pulled
+toward the result as settlement nears, which accounts for some of the drift at four hours.
+
+### 1D: placebos
+
+The model was fed the wrong information and scored the same way (six hours before, quotes no
+wider than 20c). A negative difference would mean the advantage in 1B is an artefact.
+
+| Model fed | Sample | n | Model | Kalshi mid | Difference | 90% interval |
+|---|---|---|---|---|---|---|
+| The real data | one contract per ladder | 143 | 0.1690 | 0.1805 | -0.0116 | -0.0207 to -0.0019 |
+| The real data | all contracts | 1,200 | 0.0646 | 0.0727 | -0.0081 | -0.0119 to -0.0033 |
+| LSEG as it stood 24 hours earlier | one contract per ladder | 143 | 0.2110 | 0.1432 | +0.0677 | +0.0416 to +0.0945 |
+| LSEG as it stood 24 hours earlier | all contracts | 1,200 | 0.1034 | 0.0727 | +0.0307 | +0.0205 to +0.0412 |
+| Each pair given another pair's moves | one contract per ladder | 141 | 0.2648 | 0.1105 | +0.1543 | +0.0884 to +0.2162 |
+| Each pair given another pair's moves | all contracts | 1,108 | 0.2153 | 0.0731 | +0.1423 | +0.0325 to +0.2468 |
+
+Both placebos lose to Kalshi's price by a wide margin. The "one contract per ladder" rows pick
+a different contract in each run, because the choice uses the model's probability, which is
+why Kalshi's score differs between them; the "all contracts" rows compare like with like.
+
 ## Where this leaves the sequence
 
-Phase 0 is complete. 0.3 passed; 0.2 failed as written and was replaced by amendment 1; 0.4
-passed; the others are measurements with no pass mark. Phase 1 has not been run.
+Phase 0 is complete. Phase 1 has been run on the development period: 1A failed its pass mark
+and 1B passed. By the plan's rule a failed phase stops the sequence, so phase 2 (the trading
+replay) has not been run and the holdout has not been opened.
+
+What the two results say together: the model ranks contracts slightly better than Kalshi's
+tradable quotes do, and its probabilities are too spread out, valuing favourites too low and
+longshots too high. What happens next is the account holder's decision.
+
+Two candidates are added to the phase 4 list and are not acted on here: the level of
+volatility the model uses (implied volatility alone was too high in this period), and the
+overnight quote's place in the curve (it made the spread wider, not more accurate).
