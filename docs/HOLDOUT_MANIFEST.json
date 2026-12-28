@@ -55,5 +55,96 @@
   "data/vendor/backtest/phase2/holdout_new/signals_realised.pkl": "4fdd1abf822bcbea9ad5c17f44ca9bc5af9cab3f1031b8455619a83af209ed29",
   "data/vendor/backtest/phase2/holdout_new/signals_spot1m.pkl": "5b67e828b566f2ac774d9d2b5643f5efae7da20ed30c20f0ce2bc29f5852b288"
  },
- "runs": []
+ "runs": [],
+ "rehearsal": {
+  "ended": "2026-12-28T16:22:52+00:00",
+  "git": {
+   "head": "ea0951ddb34545f04cd49b81552ce938111c777a",
+   "tag": "b0c2d996142a556ab9edd115b80a188fa9663492",
+   "code_identical_to_tag": true,
+   "clean": true
+  },
+  "clean": true,
+  "steps": [
+   {
+    "step": "scripts/bt_phase2.py trade --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:20:17+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py starts --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:20:33+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py check --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:20:42+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py trade --period holdout --set new --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:21:21+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py starts --period holdout --set new --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:21:28+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py check --period holdout --set new --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:21:33+00:00"
+   },
+   {
+    "step": "scripts/bt_phase1.py score --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:21:43+00:00"
+   },
+   {
+    "step": "scripts/bt_phase1.py placebo --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:22:09+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py score --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:22:18+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py realism --period holdout --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:22:37+00:00"
+   },
+   {
+    "step": "scripts/bt_phase1.py score --period holdout --set new --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:22:41+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py score --period holdout --set new --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:22:48+00:00"
+   },
+   {
+    "step": "scripts/bt_phase2.py realism --period holdout --set new --blind",
+    "exit": 0,
+    "ended": "2026-12-28T16:22:52+00:00"
+   }
+  ],
+  "inputs_digest": "2aa669e2c3a63cd16bbb861b28475b79564fe0625b98da357579796f4203c0e6",
+  "files": {
+   "phase2/holdout/favourites_blind.parquet": "b5df3679d5419b97dc2f116edf5c055f8fae604bfb2f6d524f619a2518991fc0",
+   "phase2/holdout/orders_blind.json": "71d905a88d3d0de4840dc01b4270bed8f77cd1c771ec9c905693e1c9e3fc8dbc",
+   "phase2/holdout/starts_blind.json": "8d4778892ac29601c14c853b93992bacbf382b5fbdca45364e9ef022ea34738d",
+   "phase2/holdout/trades_blind.parquet": "a7a6ffc5813c2cb2c30adc24fd50d3a49f10f2b2d79acb2da117aa531b316283",
+   "phase2/holdout/verdict_blind.json": "99a6753f498c6311b87306fc4c631ab745e404f44c0d4955525b3acb2ffe22dc",
+   "phase2/holdout_new/favourites_blind.parquet": "01e6e32397b2ed3ee668e68b1e98eb1179de9a09a42368acf0dd6d490150cb64",
+   "phase2/holdout_new/orders_blind.json": "01238a3a0bf2aa8bd301d9689c7cf316f7223b20fe1f270d796c9b793b261080",
+   "phase2/holdout_new/starts_blind.json": "f8f4e007d50e5a5e56956555750a93bccb9b251e43d5c05a9e7faaa768e8b9b6",
+   "phase2/holdout_new/trades_blind.parquet": "2d09bdc4db1932f8c6fa8bdcfec3324f4decb77e005838569b0daffd763d64ba",
+   "phase2/holdout_new/verdict_blind.json": "635833f0febd8bec9b7082403dac2895f97311d77726826dbb8a855bff22aedb"
+  },
+  "log_sha256": "51c4e9638484a61f5ffc6dc75086782e6eb740549b73e36ed1a47fbc112d9a25"
+ }
 }
