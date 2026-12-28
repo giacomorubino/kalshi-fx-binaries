@@ -70,16 +70,18 @@ vendor) and LSEG spot and option quotes minute by minute.
   of it, and at each moment sees only what was known then.
 - Orders are filled against the recorded book a minute after the scan, displayed size only,
   with fees as charged. The fill simulator reproduces 15 of 15 real fills to the cent.
-- The history is split in two. Everything below is the development half (8 September to 29
-  October). The second half is sealed and will be opened once.
+- The history is split in two: the development half (8 September to 29 October) and the
+  holdout (1 November to 25 December), which stayed sealed and was then opened once.
+  Everything below is the development half unless it says holdout.
 - Every run is logged, including the tests that failed and a run that was thrown away.
 
-**Results on the development period**
+**Results on the development period and the holdout**
 
 | Test | Question | Result |
 |---|---|---|
 | 1B | Is the model a better forecaster than Kalshi's price? | **Pass**, by a small margin against quotes someone could trade on |
 | 2 | Would the scanner have made money? | **+$9,086 on $37,096 paid (+24.5%)** at a fixed $20 a contract: 3,995 fills, 26 settlement days up and 11 down |
+| 2, holdout | Did it also make money on weeks the code never saw? | **+$1,555 on $8,388 paid (+18.5%)** at a fixed $20 a contract: 619 fills |
 
 **Benchmarks: would anyone have made this?** Each is run under the same conditions as the
 scanner.
@@ -111,7 +113,7 @@ scanner.
 
 **Limits.** These are the weeks the code was built on. Weekly ladders carry most of the
 profit, the opportunity shrank through October, and the replay buys more than could really be
-bought in the thinnest pairs. Whether it holds is what the sealed half is for. The full
+bought in the thinnest pairs. Whether it holds is what the holdout is for. The full
 account, including how far to trust each number, is in
 [`docs/BACKTEST_RESULTS.md`](docs/BACKTEST_RESULTS.md).
 
