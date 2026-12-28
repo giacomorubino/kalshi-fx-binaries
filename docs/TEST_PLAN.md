@@ -331,16 +331,18 @@ until phase 4 produces something that passes.
 
 ## 10. Before the freeze
 
-Changes to the live system that are justified by something other than a backtest result, to be
-decided before `backtest-v1` is tagged:
+Changes to the live system that are justified by something other than a backtest result, made
+before `backtest-v1` was tagged:
 
-- The quote-quality filter in 0.1, applied to the live scanner as well as the replay.
+- The quote-quality filter in 0.1, applied to the live scanner as well as the replay
+  (approved and added on 28 December 2026).
 
-Nothing else is planned. Anything added to this list after the tag is a phase 4 item.
+Nothing else. Anything proposed after the tag is a phase 4 item.
 
 ## 11. Order of work
 
-1. Approve this plan and its pass marks. Decide section 10. Tag `backtest-v1`.
+1. Approve this plan and its pass marks. Decide section 10. Tag `backtest-v1`. (Done 28
+   December 2026.)
 2. Build: the replay harness (the scanner's own functions fed from the stores), the fill
    simulator, the scoring and bootstrap library, the run log. Each with tests on hand-built
    data, as for the stores.

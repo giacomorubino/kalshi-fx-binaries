@@ -19,9 +19,9 @@ for sub in ("spot_1m", "spot_1h", "surface"):
 # three minute bars; the 10:02 bar jumps
 pd.DataFrame({"time": [m(0), m(1), m(2)], "bid": [150.00, 150.02, 150.50], "ask": [150.02, 150.04, 150.52]}
              ).to_parquet(Path(tmp.name) / "spot_1m" / "JPY.parquet", index=False)
-pd.DataFrame({"time": [m(-600), m(1), m(-600), m(-600), m(-600), m(-600 - 5 * 1440)],
-              "item": ["vol_1w", "vol_1w", "vol_on", "pts_1w", "rr_1w", "vol_2w"],
-              "bid": [7.9, 8.9, 6.0, -16.0, -0.6, 9.0], "ask": [8.1, 9.1, 6.4, -14.0, -0.4, 9.4]}
+pd.DataFrame({"time": [m(-600), m(1), m(-600), m(-600), m(-600), m(-600 - 5 * 1440), m(5)],
+              "item": ["vol_1w", "vol_1w", "vol_on", "pts_1w", "rr_1w", "vol_2w", "vol_on"],
+              "bid": [7.9, 8.9, 6.0, -16.0, -0.6, 9.0, 0.17], "ask": [8.1, 9.1, 6.4, -14.0, -0.4, 9.4, 3.2]}
              ).to_parquet(Path(tmp.name) / "surface" / "JPY.parquet", index=False)
 
 assert ls.ccy("USDJPY") == "JPY" and ls.ccy("EURUSD") == "EUR"
@@ -40,6 +40,10 @@ assert "2W" not in q["vol"]                              # its only quote is mor
 # at 10:02:00 the 10:01 bar and the new one-week vol have arrived
 q = ls.quotes_at("JPY", m(2))
 assert q["spot_bid"] == 150.02 and abs(q["vol"]["SW"] - 0.090) < 1e-12
+
+# a quote whose bid-to-offer gap is wider than its midpoint is not priced from: 0.17 bid, 3.2 offered
+q = ls.quotes_at("JPY", m(7))
+assert "ON" not in q["vol"] and abs(q["vol"]["SW"] - 0.090) < 1e-12
 
 # the level at 10:02, asked for later, is the bar that contains it; asked for at once, the one before
 assert ls.level_at("JPY", m(2), asof=m(10)) == (150.50, 150.52)

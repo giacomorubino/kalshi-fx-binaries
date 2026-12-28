@@ -9,6 +9,8 @@ warnings.filterwarnings("ignore")
 import lseg.data as ld
 import pandas as pd
 
+from fx_pricer import market_hours, quote_ok
+
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "scans" / "cache"
 ET = ZoneInfo("America/New_York")
@@ -59,6 +61,16 @@ def quotes(ccys):
             return None
         return (a + b) / 2
 
+    def vol(ric):
+        """Mid of a volatility quote, or None if it is too old or too wide to price from."""
+        r = df.loc[ric]
+        b, a = _num(r.CF_BID), _num(r.CF_ASK)
+        try:
+            at = datetime.fromisoformat(f"{str(r.CF_DATE)[:10]}T{r.CF_TIME}+00:00")
+        except (ValueError, TypeError):
+            return None
+        return (a + b) / 2 if quote_ok(b, a, market_hours(at, now)) else None
+
     for c in ccys:
         r = df.loc[f"{c}="]
         b, a = _num(r.CF_BID), _num(r.CF_ASK)
@@ -69,11 +81,11 @@ def quotes(ccys):
             age = max(0.0, (now - ts).total_seconds())
         except ValueError:
             age = 9e9
-        vol = {t: mid(f"{c}{t}O=") for t in ("ON", "SW", "2W")}
+        vols = {t: vol(f"{c}{t}O=") for t in ("ON", "SW", "2W")}
         pts = mid(f"{c}SW=")
         out[c] = dict(spot_bid=b, spot_ask=a, spot_age_s=age,
                       pts_week=(pts or 0.0) / PIP.get(c, 1e4),
-                      vol={k: v / 100 for k, v in vol.items() if v and v > 0},
+                      vol={k: v / 100 for k, v in vols.items() if v and v > 0},
                       rr=(mid(f"{c}SWRR=") or 0) / 100, bf=(mid(f"{c}SWBF=") or 0) / 100)
     return out
 

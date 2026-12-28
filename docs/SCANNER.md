@@ -54,6 +54,15 @@ It needs the laptop awake and LSEG Workspace logged in.
   below worst-case value by more than spot can plausibly move before the next 15-minute check.
   `fx_trade.py manage` reports it; `--live`, or `"auto_cancel": true` in config, acts on it.
 
+## Quote quality
+
+A volatility quote is priced from only if it was updated within the last 12 hours the market
+has been open and its bid-to-offer gap is no wider than its midpoint (`quote_ok` in
+`src/fx_pricer.py`). A quote that fails is treated as missing: without an overnight quote the
+one-week quote carries the pricing, and without a one-week quote the ladder is not priced.
+The rule was added on 28 December 2026, after a holiday-weekend overnight quote of 0.17 bid,
+3.2 offered was read at its midpoint the night before.
+
 ## Known gaps
 
 - LSEG is not the settlement feed. Pyth's live prices need a paid key. Near settlement a 1-2 pip basis

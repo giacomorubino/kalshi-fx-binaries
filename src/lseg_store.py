@@ -22,6 +22,8 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from fx_pricer import market_hours, quote_ok
+
 ROOT = Path(os.environ.get("LSEG_STORE_DIR", Path(__file__).resolve().parent.parent / "data" / "vendor" / "lseg"))
 ET = ZoneInfo("America/New_York")
 BAR, HOUR = pd.Timedelta(minutes=1), pd.Timedelta(hours=1)
@@ -68,8 +70,9 @@ def _last(df, when, width=BAR):
 def quotes_at(c, when, max_days=4):
     """What lseg_feed.quotes([c])[c] would have returned at `when`, or None if there was no spot yet.
 
-    {spot_bid, spot_ask, spot_age_s, pts_week, vol: {ON, SW, 2W}, rr, bf}; as live, an option or
-    forward quote more than max_days old is ignored.
+    {spot_bid, spot_ask, spot_age_s, pts_week, vol: {ON, SW, 2W}, rr, bf}. As live, a volatility
+    quote is used only if it is recent and tight (fx_pricer.quote_ok), and a skew or forward
+    quote more than max_days old is ignored.
     """
     when = _utc(when)
     row, t = _last(spot(c), when)
@@ -85,7 +88,16 @@ def quotes_at(c, when, max_days=4):
             return None
         return (float(r.ask) + float(r.bid)) / 2
 
-    vol = {k: mid(i) for k, i in (("ON", "vol_on"), ("SW", "vol_1w"), ("2W", "vol_2w"))}
+    def vol_mid(item):
+        if item not in items:
+            return None
+        r, at = _last(items[item], when)
+        if r is None or pd.isna(r.bid) or pd.isna(r.ask):
+            return None
+        b, a = float(r.bid), float(r.ask)
+        return (a + b) / 2 if quote_ok(b, a, market_hours(at.to_pydatetime(), when.to_pydatetime())) else None
+
+    vol = {k: vol_mid(i) for k, i in (("ON", "vol_on"), ("SW", "vol_1w"), ("2W", "vol_2w"))}
     return dict(spot_bid=float(row.bid), spot_ask=float(row.ask), spot_age_s=(when - (t + BAR)).total_seconds(),
                 pts_week=(mid("pts_1w") or 0.0) / PIP.get(c, 1e4),
                 vol={k: v / 100 for k, v in vol.items() if v and v > 0},

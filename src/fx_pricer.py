@@ -16,6 +16,10 @@ UTC = ZoneInfo("UTC")
 Z25 = 0.6744897501960817
 # FX "day" is 17:00 ET to 17:00 ET. Weight applied to that whole session.
 HOLIDAYS = {"2026-12-25": 0.10, "2027-01-01": 0.10, "2027-12-24": 0.4, "2027-12-25": 0.10}
+# A volatility quote is priced from only if it is recent and tight. On 27 December 2026 an
+# overnight quote of 0.17 bid, 3.2 offered, left over from the holiday, was read as 1.69.
+VOL_MAX_AGE_H = 12.0             # hours the market has been open since the quote
+VOL_MAX_WIDTH = 1.0              # bid-to-offer gap as a multiple of the midpoint
 
 
 def ncdf(x):
@@ -42,6 +46,27 @@ def var_time(a, b, profile=None, hol_min=0.0):
             tot += (nxt - cur).total_seconds() / 86400 * w * max(hol_min, HOLIDAYS.get(d.isoformat(), 1.0))
         cur = nxt
     return tot
+
+
+def market_hours(a, b):
+    """Hours from a to b with the FX weekend (Friday 17:00 to Sunday 17:00 New York) left out."""
+    if b <= a:
+        return 0.0
+    a, b = a.astimezone(UTC), b.astimezone(UTC)
+    tot, cur = 0.0, a
+    while cur < b:
+        nxt = min(b, cur.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
+        if session_date(cur).weekday() < 5:
+            tot += (nxt - cur).total_seconds() / 3600
+        cur = nxt
+    return tot
+
+
+def quote_ok(bid, ask, age_hours):
+    """Is a volatility quote fit to price from: two-sided, recent, and tight enough to mean something?"""
+    if bid is None or ask is None or bid <= 0 or ask < bid:
+        return False
+    return age_hours <= VOL_MAX_AGE_H and ask - bid <= VOL_MAX_WIDTH * (ask + bid) / 2
 
 
 def next_bd(d, n=1):
