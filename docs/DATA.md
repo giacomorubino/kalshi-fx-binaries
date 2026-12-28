@@ -8,7 +8,8 @@ What the project uses, where each piece comes from, and what is and is not in th
 |---|---|---|
 | Fills, settlements and contract terms for the account's FX trades | Kalshi API (`scripts/export_history.py`) | Yes: `data/fills.csv`, `data/settlements.csv`, `data/markets.csv` |
 | Order books recorded while trading in September 2026 | Kalshi API | Yes: `data/recorded_books.json`, replayed by `scripts/replay.py` |
-| Spot, forward points and implied volatility | LSEG Workspace (`src/lseg_feed.py`) | No: licensed |
+| Live spot, forward points and implied volatility | LSEG Workspace (`src/lseg_feed.py`) | No: licensed |
+| The same, minute by minute since September 2026 | LSEG Workspace (`scripts/lseg_history.py`) | No: licensed |
 | Scanner output, order tickets and the order log | `scripts/fx_scan.py`, `scripts/fx_trade.py` | No: `data/scans/` holds LSEG values |
 | Historical order books, trades and quotes for every FX contract | KacData (`scripts/kac_download.py`) | No: licensed |
 | How every FX contract settled | Kalshi public market data (`scripts/kalshi_outcomes.py`) | No: kept with the store it completes |
@@ -36,13 +37,14 @@ contract from then to 25 December 2026:
 ### Building it
 
 ```bash
+python scripts/lseg_history.py                                      # LSEG spot and option quotes; needs Workspace running
 python scripts/kac_download.py --types l2,trades,ticker,lifecycle   # raw files; resumable, needs KACDATA_API_KEY in .env
 python scripts/kalshi_outcomes.py                                   # results and settlement values, no key needed
 python scripts/kac_build.py                                         # check every file and build the tables below
 python scripts/kac_build.py --verify 1500                           # compare the tables with a full replay
 ```
 
-Each step only does what is new, so the same four commands bring the store up to date.
+Each step only does what is new, so the same five commands bring the store up to date.
 
 ### Layout
 
@@ -62,7 +64,14 @@ data/vendor/
             lifecycle.parquet                        created, opened, closed, determined, settled: FX only
     kalshi/
         outcomes.parquet                             result and settlement value per contract
+    lseg/
+        spot_1m/<CCY>.parquet                        spot, one row per minute, from 1 September 2026
+        spot_1h/<CCY>.parquet                        spot, one row per hour, from 1 June 2026
+        surface/<CCY>.parquet                        option and forward quotes, one row per change
 ```
+
+`<CCY>` is the non-dollar side of the pair, as LSEG names it: `SEK` for USD/SEK, `EUR` for
+EUR/USD.
 
 ### Tables
 
@@ -92,6 +101,21 @@ the end of that minute:
 
 A missing price means that side of the book was empty. Prices are dollars, sizes contracts.
 
+`lseg/spot_1m`, one row per minute: `time` (start of the minute, UTC), `bid` and `ask` (the
+last quote in the minute), `bid_high`, `bid_low`, `ask_high`, `ask_low`, and `updates`.
+
+`lseg/surface`, one row per minute in which a quote changed: `time`, `item`, `bid`, `ask`.
+
+| Item | Meaning |
+|---|---|
+| `vol_on`, `vol_1w`, `vol_1m` | At-the-money implied volatility for overnight, one week and one month, in percent |
+| `rr_1w`, `bf_1w` | One-week 25-delta risk reversal and butterfly, in volatility points: the skew and curvature of the smile |
+| `pts_1w`, `pts_on` | Forward points for one week and overnight, as quoted |
+
+The live scanner also reads two-week volatility. Where LSEG does not permit an item's
+intraday history on this account, the item is simply absent for that currency, and a replay
+has to interpolate between one week and one month where the live system uses two weeks.
+
 ### Reading it
 
 ```python
@@ -111,6 +135,21 @@ kb.fill(book, "yes", 20)     # contracts, average price and worst price for a $2
 `ladder()` uses only minutes that had fully finished by the time asked for, so a backtest
 built on it cannot see ahead. `book()` replays the raw file for the exact book at an exact
 second.
+
+The LSEG side is read the same way, through functions that mirror the live feed's:
+
+```python
+import lseg_store as ls
+
+ls.quotes_at("SEK", "2026-09-22 22:56")      # spot, forward points and vols as the scanner would have seen them
+ls.level_at("SEK", settle_time, asof=now)    # spot at a past moment, as known at a later one
+ls.recent_range("SEK", "2026-09-22 22:56")   # lowest bid and highest offer over the last 15 minutes
+ls.history_stats("SEK", "2026-09-22")        # hour-of-day variance shape and realised daily vol, from the 90 days before
+```
+
+`quotes_at()` returns the same dictionary as the live `lseg_feed.quotes()`, so a replay can
+run the scanner's pricing code unchanged. A minute bar only becomes visible once its minute
+has ended.
 
 A Kalshi book holds bids only. An offer to sell YES at p is a bid for NO at 1 - p, so the
 price to buy YES is 1 minus the best NO bid.
@@ -152,5 +191,5 @@ Known gaps:
   markets Kalshi still broadcast). They are flagged `settled_before_recording` and left out by
   `kac_store.contracts()`.
 
-`tests/test_kalshi_book.py` and `tests/test_kac_build.py` check the replay and the build on
-hand-built recordings, without any licensed data.
+`tests/test_kalshi_book.py`, `tests/test_kac_build.py` and `tests/test_lseg_store.py` check
+the replay, the build and the LSEG reader on hand-built data, without any licensed data.

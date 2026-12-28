@@ -100,6 +100,7 @@ The full design, its rules and its known gaps are in
 | `scripts/arb.py`, `scripts/replay.py`, `scripts/snapshot.py` | Riskless-arbitrage scan, offline replay of recorded order books, position marking at executable bids |
 | `src/fair_value.py`, `scripts/scan.py` | The September pricer and manual scanner, kept as the record of what was used then |
 | `scripts/kac_download.py`, `scripts/kalshi_outcomes.py`, `scripts/kac_build.py` | Historical store: download every recorded FX order book, fetch how each contract settled, check every file and build the analysis tables |
+| `scripts/lseg_history.py`, `src/lseg_store.py` | LSEG spot and option quotes, minute by minute, and a reader that returns them as the scanner would have seen them at any past moment |
 | `src/kac_store.py`, `src/kalshi_book.py` | Reading the store: a ladder or a full book at any past moment, and the fill an order of a given size would have got |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |
 | `tests/` | Pricer checks against Bloomberg reference prices; sizing, tier, feed-hours, order-rule, order book replay and store-build checks |
@@ -115,6 +116,7 @@ python tests/test_fx_pricer.py       # pricer against Bloomberg OVML reference p
 python tests/test_fx_system.py       # sizing, tiers, feed hours, order rules
 python tests/test_kalshi_book.py     # order book replay
 python tests/test_kac_build.py       # historical store build
+python tests/test_lseg_store.py      # LSEG history reader
 python scripts/fx_scan.py            # one pass: signals and order tickets, sends nothing
 python scripts/fx_scan.py --score    # model against Kalshi prices on settled contracts
 python scripts/replay.py             # staleness detectors on recorded order books
