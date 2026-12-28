@@ -67,12 +67,13 @@ def _last(df, when, width=BAR):
     return (None, None) if i < 0 else (df.iloc[i], df.index[i])
 
 
-def quotes_at(c, when, max_days=4):
+def quotes_at(c, when, max_days=4, quality=True):
     """What lseg_feed.quotes([c])[c] would have returned at `when`, or None if there was no spot yet.
 
     {spot_bid, spot_ask, spot_age_s, pts_week, vol: {ON, SW, 2W}, rr, bf}. As live, a volatility
     quote is used only if it is recent and tight (fx_pricer.quote_ok), and a skew or forward
-    quote more than max_days old is ignored.
+    quote more than max_days old is ignored. quality=False reads volatility as the scanner did
+    before that rule existed (28 December 2026), for comparison with its older logs.
     """
     when = _utc(when)
     row, t = _last(spot(c), when)
@@ -95,6 +96,8 @@ def quotes_at(c, when, max_days=4):
         if r is None or pd.isna(r.bid) or pd.isna(r.ask):
             return None
         b, a = float(r.bid), float(r.ask)
+        if not quality:
+            return None if (when.date() - at.date()).days > max_days else (a + b) / 2
         return (a + b) / 2 if quote_ok(b, a, market_hours(at.to_pydatetime(), when.to_pydatetime())) else None
 
     vol = {k: vol_mid(i) for k, i in (("ON", "vol_on"), ("SW", "vol_1w"), ("2W", "vol_2w"))}
