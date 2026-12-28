@@ -4,11 +4,36 @@ Trading FX binary options on [Kalshi](https://kalshi.com), a CFTC-regulated US
 event-contract exchange, against the fair value implied by the interbank FX
 options market.
 
-A Kalshi FX contract pays $1 if, for example, USD/SEK is above 9.807 at 5pm New
-York on Friday. The same probability is priced continuously, and in far greater
-size, by the FX options market. Where a Kalshi quote sits further from that
-option-implied value than the cost of trading it, this system buys it. The
-reasoning is set out in [`THESIS.md`](THESIS.md).
+Kalshi's FX contracts are binary options on exchange rates — a contract paying
+$1 if, say, USD/SEK is above 9.807 at 5pm ET on Friday. The same probability is
+priced, continuously and in enormous size, by the interbank FX options market.
+The two markets should agree. They don't, and the disagreement is systematic
+enough to trade.
+
+The idea came from factor rotation models. The factor that caught my eye was SMB
+(small minus big, the size factor): small and micro-cap companies are
+structurally mispriced because liquidity constraints and thin analyst coverage
+mean they are traded less, which leaves opportunity to make money at smaller
+size. My portfolio isn't large, so I wanted to see how much I could make per week
+from the mispricings in the smaller, less covered finance contracts on prediction
+markets. FX is one of the more unglamorous contract types there. It doesn't give
+the high of 'BTC Up-Down' or even the S&P dailies, so I expected the illiquidity
+to leave some opportunity for practice algorithms and small strategies, for my
+own training and some humble money on the side.
+
+More technically, this is market segmentation. The interbank options market is
+big dealers with fancy volatility surfaces and good pricing. Kalshi's FX ladders
+are a small number of retail participants who are often misinformed, and whose
+orders often don't update as spot moves. Normally the big boys would arbitrage
+the gap away, but event contracts sit far outside any fund's mandate and
+compliance, and the capacity is far too small to be worth their while.
+
+So I take the option-implied probability as fair value and trade Kalshi contracts
+where their price deviates from it by more than the round-trip cost. The strategy
+isn't directional. I don't particularly care where these pairs go. I just care
+that the interbank surface is a better estimate of the distribution than a retail
+limit chucked on with a "whatever" mentality. The full reasoning is in
+[`THESIS.md`](THESIS.md).
 
 The repository holds the live system and its record: the pricer, a scanner that
 runs every 15 minutes, the order handling, and every fill and settlement,

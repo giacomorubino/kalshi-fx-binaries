@@ -8,28 +8,39 @@ priced, continuously and in enormous size, by the interbank FX options market.
 The two markets should agree. They don't, and the disagreement is systematic
 enough to trade.
 
-The claim is one of **market segmentation**. The interbank options market is
-populated by dealers and funds with vol surfaces, hedging capacity and decades of
-pricing convention; it is close to informationally efficient at the horizons that
-matter here (hours to days). Kalshi's FX ladders are populated by a small number
-of retail participants, largely quoting directional views, often flat across
-dozens of strikes, and rarely updated as spot moves.
+When I was learning about factor rotation models, the factor that caught my eye
+was SMB (small minus big, the size factor): the structural mispricing in small
+and micro-cap companies. Liquidity constraints and thin analyst coverage mean
+they are traded less, which leaves more opportunity to make money at smaller
+size. My portfolio isn't large, so I wanted to see how much I could make per week
+trading the rather large mispricings in the smaller, less covered finance
+contracts on prediction markets.
 
-Institutional participants who would ordinarily arbitrage the gap are mostly
-absent: event contracts sit outside most funds' mandates and compliance
-frameworks, there is no prime-brokerage or hedging infrastructure around them,
-and the capacity is too small to justify building any. The result is a market
-that is **structurally under-arbitraged**: the information exists, the price is
-wrong, and the people who could fix it have no reason to.
+FX pair contracts are one of the more unglamorous contract types on prediction
+markets. They don't give the high of 'BTC Up-Down' or even the S&P dailies. So I
+expected the illiquidity to leave some opportunity for practice algorithms and
+small trading strategies, for my own training and knowledge, earning some humble
+money on the side while I prepare for tougher challenges down the line.
 
-The option-implied probability is treated as fair value, derived from a vol
-surface, and Kalshi contracts are traded where their price deviates from it by
-more than the round-trip cost.
+More technically, this is **market segmentation**. The interbank options market
+is populated by big dealers with fancy volatility surfaces and good pricing,
+which makes it close to informationally efficient, at least at the horizons I
+care about. Kalshi's FX ladders are instead populated by a small number of retail
+participants who are often misinformed, and whose orders often don't update as
+spot moves.
 
-This is a claim about *who is present in the market*, not about forecasting
-exchange rates. It requires no view on where USD/SEK is going — only that the
-interbank surface is a better estimate of the distribution than a retail limit
-order left resting since yesterday.
+Normally the big boys would arbitrage these gaps away. But event contracts sit
+far outside any fund's mandate and compliance, and the capacity is far too small
+to be worth their while. The result is a **structurally under-arbitraged** market
+that I can take some money from.
+
+I take the option-implied probability, derived from a vol surface, as fair value,
+and trade Kalshi contracts where their price deviates from it by more than the
+round-trip cost.
+
+The strategy isn't directional. I don't particularly care where these pairs go.
+I just care that the interbank surface is a better estimate of the distribution
+than a retail limit chucked on with a "whatever" mentality.
 
 ## Why the mispricing exists
 
