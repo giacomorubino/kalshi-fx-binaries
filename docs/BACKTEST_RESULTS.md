@@ -3,6 +3,21 @@
 Results of the tests set out in [`TEST_PLAN.md`](TEST_PLAN.md), in the order they were run.
 Every run is listed, including the ones that failed.
 
+## Summary
+
+Development period only (ladders settling 8 September to 29 October 2026). The holdout
+(1 November to 25 December) has not been opened.
+
+| Phase | Question | Result |
+|---|---|---|
+| 0 | Are the inputs and the replay sound? | The fill simulator reproduces 15 of 15 real fills to the cent. The replay against the live scanner's log failed as first written (89.3% against a 95% mark) and was replaced by two checks that pass (amendment 1) |
+| 1A | Does the exchange rate move as far as the model says? | **Fail.** 0.576 against a pass mark of 0.8 to 1.25: inside a day the rate moved about three-quarters as far as the model expected |
+| 1B | Is the model a better forecaster than Kalshi's price? | **Pass** as pre-registered (-0.0286). Against quotes someone could trade on, a third of that (-0.0116) |
+| 1C | Does Kalshi's price move toward the model? | Slowly: 4% of the gap in 15 minutes, 24% in four hours |
+| 1D | Placebos: does the model still win when fed the wrong information? | No, as it should not: it loses badly in both |
+| 2 | Would the scanner have made money? | Run as a diagnostic because 1A failed. +$9,086 on $37,096 paid at a fixed $20 stake, +$245.56 a settlement day (lower bound +$107.02). All three pass marks met, with the reservations in "How far to trust this" |
+| 3 | Does it hold outside the weeks it was built on? | Not run |
+
 ## Run log
 
 | # | Date (UTC) | Code | Check | Data | Result |
@@ -496,7 +511,12 @@ be promoted on the strength of this.
   makes less money on them.
 - Skew adds nothing measurable.
 
-### Benchmarks
+### Benchmarks: would anyone have made this?
+
+A profit proves little by itself. If Kalshi's contracts had simply been cheap across the board
+in these weeks, any buyer would have made money and the model would deserve none of the
+credit. A benchmark is a simpler strategy run under exactly the same conditions (same scan
+times, same fill simulator, same fees, same $20 stake) that the scanner has to beat.
 
 | | Fills | Paid | Profit | Per dollar |
 |---|---|---|---|---|
@@ -505,24 +525,84 @@ be promoted on the strength of this.
 | Buy the favourites, quotes no wider than 20c | 7,609 | $86,332.05 | -$10,828.05 | -12.5% |
 | Same trades, side chosen by a coin (1,000 coins) | | | | -8.1% on average, -11.1% to -5.1% |
 
-The scanner beat the favourites by 49.5 points per dollar (90% interval 41.0 to 58.3), and by
-37.0 points (27.3 to 45.8) against the stricter version. It beat every one of the 1,000 coins;
-the other side of the contract had an offer on 89% of fills.
+**Buy the favourites.** At every scan, buy each contract and side offered between 60c and
+95c, with no model at all. This tests the most obvious rival explanation: that the profit is
+the well-known habit of prediction markets to underprice likely outcomes, which anyone could
+collect. It is not. Favourites lost 25%. Many of those offers are placeholder quotes far from
+any real price, so a second version uses only quotes no wider than 20c from bid to offer; it
+still lost 12.5%. The scanner beat the first by 49.5 points per dollar (90% interval 41.0 to
+58.3) and the second by 37.0 points (27.3 to 45.8). The intervals come from resampling
+settlement days and neither comes near zero. This is the comparison the plan set a pass mark
+on.
 
-### Guarding against a fluke
+**Same trades, random side.** Keep everything the scanner did (which contracts, at what
+times, how many) and let a coin choose Yes or No. This isolates one question: does the model
+pick the right side? If the scanner's only skill were finding contracts with loose quotes,
+a coin would do as well. A thousand coins lost 8.1% on average (middle 90% between 11.1% and
+5.1%), which is roughly the cost of crossing the spread and paying the fee. The scanner's
++24.5% beat every one of them. The other side of the contract had an offer on 89% of fills;
+on the rest the coin, landing that way, could not trade.
 
-- *Sign-flip test* of daily profits: at most 2 of 5,000 random flips did as well (p under 0.001).
-- *Days shuffled.* Settling each day's trades on another day's moves 2,000 times gave
-  +$10,500 on average (middle 90% +$7,667 to +$13,436). The real +$9,072 was matched or
-  beaten in 80% of shuffles. So the profit does **not** depend on a trade meeting its own
-  day's move. It comes from the average shape of Kalshi's prices against the model's, which is
-  the weaker and more durable kind of edge, and it means luck in which days moved explains
-  none of it. (3,990 fills; the rebuilt outcomes agree with Kalshi's on all of them.)
-- *Deflated Sharpe ratio.* Daily Sharpe 0.427 against 0.061 expected from the best of ten
-  worthless runs. Daily profits are lopsided to the upside (skew +2.8).
-- *Probability of backtest overfitting* across the ten runs: 0.59. The ten are so alike (daily
-  Sharpe 0.30 to 0.43) that which one ranks first in half the days says nothing about the
-  other half. Choosing among them on this data would be fitting noise.
+**Placebos (phase 1D)** ask the same question of the forecasts instead of the trades. The
+model was fed LSEG data a day old, and then another currency pair's moves. With the wrong
+information it lost to Kalshi's price by a wide margin both times, so its advantage comes from
+the information and not from some quirk of how the test is built.
+
+**A benchmark that was dropped before any run** (amendment 5): the scanner's rules with
+Kalshi's own midpoint as fair value. An offer is never below its own midpoint, so those rules
+cannot trade. It was badly specified in the plan.
+
+### Guarding against a fluke: is it luck?
+
+Thirty-seven settlement days is a short record, and a strategy can look good over a short
+record by chance alone. Each check below attacks that from a different direction.
+
+**Resampling settlement days (the bootstrap).** Draw 37 days at random from the 37, allowing
+repeats, and recompute the average daily profit. Do it 5,000 times. The spread of the answers
+shows how much the result depends on which days happened to be in the sample. Whole days are
+drawn, never single trades, because trades that settle on the same day share one market move
+and are not independent results. 95% of the resampled averages were above +$107.02 a day,
+which is the "lower bound" quoted throughout. Drawing whole weeks instead, which allows for
+one day resembling the next, gives +$140.60.
+
+**Sign-flip test.** If the scanner had no edge, a day's profit would have been as likely to be
+a loss of the same size. Flip the sign of each day's result at random and recompute the
+average, 5,000 times. At most 2 of the 5,000 made-up histories did as well as the real one
+(p under 0.001).
+
+**Days shuffled.** Each settlement day's exchange-rate moves, measured in units of the
+model's forecast spread, were given to another day's trades and the trades settled on them,
+2,000 times. This asks whether the profit needed each trade to meet its own day's move, as it
+would if the scanner were catching particular events. It did not: the shuffled histories made
++$10,500 on average (middle 90% +$7,667 to +$13,436) and matched or beat the real +$9,072 in
+80% of cases. Two things follow. Luck in which days moved explains none of the profit. And
+the profit comes from the average shape of Kalshi's prices against the model's, a standing
+difference, not from timing. (3,990 fills; outcomes rebuilt this way agree with Kalshi's
+recorded result on every one, which checks the method.)
+
+**Ten runs, fixed in advance.** The classic way to fool yourself with a backtest is to try
+many versions and report the best. The ten runs were listed in the plan before any of them
+was run, the live rules were named as the test, and all ten are reported in the table above.
+All ten made money, between +$6,628 and +$9,557.
+
+**Deflated Sharpe ratio.** The Sharpe ratio is the average daily profit divided by how much
+it varies from day to day. The deflated version marks it down for the number of versions
+tried, for how short the record is, and for lopsided returns (Bailey and Lopez de Prado,
+2014). The daily Sharpe ratio here is 0.427. The best of ten worthless strategies would be
+expected to show 0.061. Daily profits are lopsided to the upside (skew +2.8): a few large
+winning days, no large losing ones.
+
+**Probability of backtest overfitting.** Split the days in half every possible way (70 ways
+with eight blocks), find the run that looks best on one half, and see where it ranks on the
+other half (Bailey, Borwein, Lopez de Prado and Zhu, 2017). Here the first-half winner was
+below the middle on the second half 59% of the time. The ten runs are so alike (daily Sharpe
+0.30 to 0.43) that their ranking is noise. This is a warning about choosing among the
+variants, which this backtest does not do: the live rules were fixed as the test beforehand.
+
+**What none of these can do.** They all measure luck inside these 37 days. They cannot say
+whether the 37 days were themselves unusual, and they inherit the replay's assumptions about
+fills. That is what the holdout and the forward record are for, and what the next section is
+about.
 
 ### How far to trust this
 

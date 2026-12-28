@@ -55,6 +55,67 @@ Regenerate with `python scripts/pnl.py`. Position-level detail is in
 [`PNL.md`](PNL.md); every order, including the ones that never filled, is in
 [`TRADE_LOG.md`](TRADE_LOG.md).
 
+## Backtest
+
+Fourteen settled positions cannot prove an edge. So the scanner was tested against history:
+every Kalshi FX order book since September 2026 (150 million book changes, bought from a data
+vendor) and LSEG spot and option quotes minute by minute.
+
+**How it was kept honest**
+
+- The tests, their order and their pass marks were written down and committed before any
+  result existed ([`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)). Later changes are dated
+  amendments that say what was known when they were made.
+- The scanner was frozen first (git tag `backtest-v1`). The replay runs that code, not a copy
+  of it, and at each moment sees only what was known then.
+- Orders are filled against the recorded book a minute after the scan, displayed size only,
+  with fees as charged. The fill simulator reproduces 15 of 15 real fills to the cent.
+- The history is split in two. Everything below is the development half (8 September to 29
+  October). The second half is sealed and will be opened once.
+- Every run is logged, including the tests that failed and a run that was thrown away.
+
+**Results on the development period**
+
+| Test | Question | Result |
+|---|---|---|
+| 1A | Does the exchange rate move as far as the model says? | **Fail.** Inside a day it moved about three-quarters as far (0.58 against a pass mark of 0.8 to 1.25) |
+| 1B | Is the model a better forecaster than Kalshi's price? | **Pass**, by a small margin against quotes someone could trade on |
+| 2 | Would the scanner have made money? | **+$9,086 on $37,096 paid (+24.5%)** at a fixed $20 a contract: 3,995 fills, 26 settlement days up and 11 down. Run as a diagnostic because 1A failed |
+
+**Benchmarks: would anyone have made this?** Each is run under the same conditions as the
+scanner.
+
+- *Buy the favourites* (every contract offered at 60c to 95c, no model): lost 25%, or 12.5%
+  using only tight quotes. The profit is not the usual underpricing of likely outcomes.
+- *Same trades, side chosen by a coin*: lost 8% on average. The scanner beat all 1,000 coins,
+  so the model is choosing the right side, not just finding loose quotes.
+- *Placebos*: fed day-old data, or another currency pair's moves, the model loses to Kalshi's
+  own price. Its advantage comes from the information.
+
+**Fluke checks: is it luck?**
+
+- *Resampling settlement days* 5,000 times: 95% of the resampled averages stay above +$107 a
+  day, against +$246 in the real record. Whole days are drawn, never single trades, because
+  trades settling on one day share one market move.
+- *Sign-flip*: turning each day's profit into a loss at random matches the real record in at
+  most 2 of 5,000 tries.
+- *Days shuffled*: settling each day's trades on another day's market moves leaves the profit
+  where it was. It comes from a standing difference between Kalshi's prices and the model's,
+  not from catching particular moves.
+- *Ten versions fixed in advance* (different volatility inputs, minimum edges, order delays):
+  all ten made money, and an order arriving five minutes late keeps 91% of the profit. The
+  result is reported with the standard corrections for trying several versions (deflated
+  Sharpe ratio, probability of backtest overfitting).
+- *Real traders*: across the 38,079 trades actually recorded in these ladders, buyers of
+  contracts priced 10c to 50c made 14% to 15% and buyers of contracts at 70c to 90c lost 7%.
+  The mispricing the scanner trades shows up in other people's results too.
+
+**Limits.** These are the weeks the code was built on. Weekly ladders carry most of the
+profit, the opportunity shrank through October, and the replay buys more than could really be
+bought in the thinnest pairs. Whether it holds is what the sealed half is for. The full
+account, including how far to trust each number, is in
+[`docs/BACKTEST_RESULTS.md`](docs/BACKTEST_RESULTS.md).
+
 ## How it works
 
 1. **Fair value.** Each contract is priced as a digital option off the LSEG
