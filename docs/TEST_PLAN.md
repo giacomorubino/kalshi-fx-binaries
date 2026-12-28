@@ -413,6 +413,60 @@ under each volatility forecast. These are not pre-registered. The pass marks and
 they are judged on are unchanged; the added tables cut the model's measured advantage, they do
 not add to it.
 
+**Amendment 5, 28 December 2026: phase 2 run on the development period after phase 1 failed.**
+Made after runs 10 to 14, knowing their results and the live trading record, and before any
+phase 2 run.
+
+Section 9 says a failed phase stops the sequence, and 1A failed. The account holder asked for
+phase 2 to be run all the same. It is run on the development period only, as a diagnostic: its
+purpose is to see whether a forecast spread that is too wide costs money after fees. Whatever
+it shows, 1A stays failed, the pass marks in section 9 are reported as written, a pass here is
+not a pass of the strategy, and the holdout stays sealed.
+
+Choices section 6 left open, fixed here before the first run:
+
+- *Scan times.* Every quarter hour on the clock, skipped while the FX market is shut, as the
+  scheduled scanner does. Each scan covers the ladders the live scanner would have listed
+  (open, more than 10 minutes and less than 8 days from settlement). All twelve pairs with
+  ladders in the period are included, USD/INR among them: the live scanner does not leave it out.
+- *Second look.* The live scanner re-prices its candidates a few seconds after the first pass.
+  The replay does so against the books as they stood 30 seconds after the scan time (2.5
+  seconds in the 5-second delay run).
+- *What the scanner sees.* The books as recorded. Only the fill simulator knows what the
+  replay has already bought; a ticket aimed at size already taken fills nothing.
+- *Fixed stake (the headline).* The scanner's own ticket code with Kelly sizing and the
+  account caps taken out: each contract and side it signals is built up to $20 at cost, once.
+  Probes keep the scanner's rule of one per ladder and direction, at $20. Capacity runs use $5
+  and $50.
+- *Live sizing (secondary).* The settings in `config.json`, starting from $100. The bankroll
+  is cash plus open positions at cost. A payout is credited at Kalshi's recorded settlement
+  time.
+- *Booking.* Profit is booked on the contract's settlement day. All settlement days in the
+  period count; a day with no trade counts as zero.
+- *Edge expected.* For each fill: contracts bought times the model's probability at the scan,
+  less cost and fee. For a locked pair, the locked gain.
+- *The variants.* Implied only: the realised-movement alternative is removed from the
+  worst case and the typical daily move is taken from the one-week quote. Realised only: the
+  forecast variance comes from the last 90 days of movement wherever 30 days of it exist. No
+  skew: risk reversal and butterfly set to zero. No worst-case filter: the edge under the
+  central inputs less the 2c allowance stands in for the worst-case edge. Spot one minute
+  older: the spot quote is the one a minute before the scan.
+- *Benchmark 1, buy the favourites*, in two versions: as written, and limited to quotes no
+  wider than 20c (the wider ones are placeholders, see amendment 4). Each contract and side is
+  built up to $20 once, at up to the offer seen at the scan, arriving 60 seconds later.
+- *Benchmark 2, random side.* The scanner's own contracts, times and contract counts, the side
+  chosen by a coin, bought at the best offer on arrival, displayed size only. 1,000 coins.
+- *Benchmark 3 is dropped.* With Kalshi's own midpoint as fair value an offer is never below
+  fair, so the rules cannot trade. It was badly specified.
+- *Permutation test.* Each settlement day's moves, in units of the forecast spread, are given
+  to another day's trades and the trades are settled on them, 2,000 times. This asks whether
+  the profit depends on trades being matched to their own day. A profit that survives the
+  shuffle comes from the average shape of Kalshi's prices, not from timing. The sign-flip test
+  of daily profits is reported beside it.
+- *Markout* uses Kalshi quotes no wider than 20c.
+- *Overfitting corrections.* Probability of backtest overfitting on the ten runs' daily
+  profits at fixed stake, eight blocks. Deflated Sharpe ratio with ten trials.
+
 ## References
 
 - Bailey, Borwein, López de Prado and Zhu (2017), "The probability of backtest overfitting", *Journal of Computational Finance*.
