@@ -12,9 +12,8 @@ trades, not a copy of it.
 Nothing here can see ahead of `now`: quotes come from lseg_store (bars that had finished),
 books from the recorded file replayed up to that second, statistics from the days before.
 """
-import json, statistics, sys
+import json, math, statistics, sys
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -22,14 +21,56 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import fx_scan as S                       # the frozen scanner
+import bt_books as bb
 import kac_store as ks
-import kalshi_book as kb
 import lseg_store as ls
+from fx_pricer import Z25
+
+ROOT2 = math.sqrt(2)
+
+TOTAL_VAR = S.total_var                   # the scanner's own variance function, kept so a variant can stand in for it
+_SEEN = {}                                # prob_above answers already worked out at this scan time
 
 
-@lru_cache(maxsize=512)
-def _rows(path):
-    return kb.read(path)
+def prob_above(F, K, w, rr_ratio=0.0, bf_ratio=0.0, usd_base=False):
+    """fx_pricer.prob_above with its helper functions written out in line, and its answers remembered.
+
+    The scanner's test of whether a maker is quoting a coherent curve calls prob_above about
+    16,000 times per ladder. This does the same floating-point operations in the same order, so
+    the result is the same number bit for bit (tests/test_bt_fast.py checks that on random
+    inputs), and it is several times quicker. The replay uses it in place of the original.
+    """
+    key = (F, K, w, rr_ratio, bf_ratio, usd_base)
+    p = _SEEN.get(key)
+    if p is not None:
+        return p
+    if w <= 1e-14:
+        return float(F > K)
+    s = math.sqrt(w)
+    b, c = rr_ratio / (2 * Z25), bf_ratio / Z25 ** 2
+    h = F * s * 1e-3
+    k = K - h
+    x = 2 * math.tanh(math.log(k / F) / s / 2)
+    y = 1 + b * x + c * x * x
+    v = s * (y if y > 0.25 else 0.25)
+    d = math.log(F / k) / v + v / 2
+    lo = F * (0.5 * math.erfc(-d / ROOT2)) - k * (0.5 * math.erfc(-(d - v) / ROOT2))
+    k = K + h
+    x = 2 * math.tanh(math.log(k / F) / s / 2)
+    y = 1 + b * x + c * x * x
+    v = s * (y if y > 0.25 else 0.25)
+    d = math.log(F / k) / v + v / 2
+    hi = F * (0.5 * math.erfc(-d / ROOT2)) - k * (0.5 * math.erfc(-(d - v) / ROOT2))
+    p = (lo - hi) / (2 * h)
+    if usd_base:
+        x = 2 * math.tanh(math.log(K / F) / s / 2)
+        y = 1 + b * x + c * x * x
+        v = s * (y if y > 0.25 else 0.25)
+        d = math.log(F / K) / v + v / 2
+        p = (F * (0.5 * math.erfc(-d / ROOT2)) - K * (0.5 * math.erfc(-(d - v) / ROOT2)) + K * p) / F
+    p = min(1.0, max(0.0, p))
+    _SEEN[key] = p
+    return p
 
 
 def settle_time(closes):
@@ -55,8 +96,13 @@ class Replay:
         self.sched = self._schedules() if sched is None else sched
         self.now = self.book_time = None
         self.spot = None                               # (bid, ask) or (bid, ask, age in seconds) to use in place of the store's spot
+        self.tweak = None                              # phase 2 variants: "implied", "realised", "noskew" or "lag1"
+        self._bk = (None, None)
+        self._mk = (None, None)
+        self._qs = (None, None)
         self._stats = {}
         S.get, S.books = self._get, self._books        # the scanner now reads the stores
+        S.prob_above = prob_above                      # same numbers as the scanner's own, quicker
 
     # ---- what the scanner asks Kalshi for
     def _get(self, path, **q):
@@ -69,24 +115,29 @@ class Replay:
         g = self.events.get(event)
         if g is None:
             return []
+        if self._mk[0] == (event, self.now):           # asked again at the same moment by a variant
+            return [dict(m) for m in self._mk[1]]
         now = pd.Timestamp(self.now)
         g = g[(g.opens <= now) & (g.settles + pd.Timedelta(minutes=1) > now)]
-        return [dict(ticker=t, status="active", strike_type=st, floor_strike=None if pd.isna(lo) else float(lo),
-                     cap_strike=None if pd.isna(hi) else float(hi), yes_sub_title=lab)
-                for t, st, lo, hi, lab in zip(g.market_ticker, g.strike_type, g.floor_strike, g.cap_strike, g.label)]
+        out = [dict(ticker=t, status="active", strike_type=st, floor_strike=None if pd.isna(lo) else float(lo),
+                    cap_strike=None if pd.isna(hi) else float(hi), yes_sub_title=lab)
+               for t, st, lo, hi, lab in zip(g.market_ticker, g.strike_type, g.floor_strike, g.cap_strike, g.label)]
+        self._mk = ((event, self.now), out)
+        return [dict(m) for m in out]
 
     def _books(self, tickers):
         """{ticker: (YES bids, NO bids)} best first, every price level, as recorded at book_time."""
         if self.book_mode == "none":
             return {}
-        when, out = pd.Timestamp(self.book_time), {}
-        naive = when.tz_convert("UTC").tz_localize(None).to_pydatetime()
+        key = (self.book_time, tuple(tickers))
+        if self._bk[0] == key:                         # the same ladder at the same second, asked again by a variant
+            return self._bk[1]
+        out = {}
         for t in tickers:
-            f = ks.l2_path(t, when.tz_convert("UTC"))
-            if not f.exists():
-                continue
-            b = kb.book_at(_rows(str(f)), naive)
-            out[t] = (sorted(b.yes.items(), reverse=True), sorted(b.no.items(), reverse=True))
+            b = bb.book(t, self.book_time)
+            if b is not None:
+                out[t] = (sorted(b.yes.items(), reverse=True), sorted(b.no.items(), reverse=True))
+        self._bk = (key, out)
         return out
 
     # ---- what the scanner asks LSEG for (the `L` argument of price_ladder)
@@ -97,10 +148,16 @@ class Replay:
         return ls.recent_range(c, self.now)
 
     def quotes(self, c, deep=False):
-        try:
-            q = ls.quotes_at(c, self.now - self.lseg_shift, quality=self.quality)
-        except FileNotFoundError:
-            return None
+        key = (c, self.now - self.lseg_shift, self.quality)
+        if self._qs[0] == key:                         # asked again at the same moment by a variant
+            q = self._qs[1]
+            q = q and dict(q, vol=dict(q["vol"]))
+        else:
+            try:
+                q = ls.quotes_at(c, self.now - self.lseg_shift, quality=self.quality)
+            except FileNotFoundError:
+                return None
+            self._qs = (key, q and dict(q, vol=dict(q["vol"])))
         if q and self.spot:
             q["spot_bid"], q["spot_ask"] = self.spot[:2]
             if len(self.spot) > 2:
@@ -139,6 +196,8 @@ class Replay:
         """One ladder through fx_scan.price_ladder at `now`. Returns (rows, locked pairs)."""
         now = pd.Timestamp(now)
         now = (now.tz_localize("UTC") if now.tzinfo is None else now.tz_convert("UTC")).to_pydatetime()
+        if now != self.now:
+            _SEEN.clear()
         self.now, self.book_time = now, now + timedelta(seconds=book_lag)
         if T is None:
             T = settle_time(self.events[event].settles.max())
@@ -146,8 +205,26 @@ class Replay:
         if pooled is None:
             pooled = self.pooled({S.ccy(p) for p, _, _ in self.ladders(now)} | {c})
         notes = [] if notes is None else notes
-        return S.price_ladder(now, pair, event, T, self.quotes(c, deep), self.stats(c), pooled,
-                              self.sched.get(f"FX.{pair[:3]}/{pair[3:]}"), notes, self, only)
+        st, keep = self.stats(c), self.spot
+        if self.tweak == "lag1":                       # the spot quote of a minute earlier
+            old = ls.quotes_at(c, now - self.lseg_shift - timedelta(seconds=60), quality=self.quality)
+            if old:
+                self.spot = (old["spot_bid"], old["spot_ask"], old["spot_age_s"] + 60)
+        q = self.quotes(c, deep)
+        self.spot = keep
+        if q and self.tweak == "noskew":
+            q["rr"] = q["bf"] = 0.0
+        if st and self.tweak == "implied":             # no realised alternative; daily move from the one-week quote
+            st = dict(st, n=0)
+        S.total_var = TOTAL_VAR
+        if st and st["n"] >= 30 and self.tweak == "realised":
+            rd = st["realised_day"]
+            S.total_var = lambda a, b, quotes, profile, hol_min=0.0: rd ** 2 * S.var_time(a, b, profile)
+        try:
+            return S.price_ladder(now, pair, event, T, q, st, pooled,
+                                  self.sched.get(f"FX.{pair[:3]}/{pair[3:]}"), notes, self, only)
+        finally:
+            S.total_var = TOTAL_VAR
 
     @staticmethod
     def _schedules():

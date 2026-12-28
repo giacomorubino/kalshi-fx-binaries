@@ -21,11 +21,16 @@ Every run is listed, including the ones that failed.
 | 12 | 28 Dec 2026 09:47 | same | 1D placebo build, LSEG as it stood 24 hours earlier | same | 385 of 393 ladders priced |
 | 13 | 28 Dec 2026 09:53 | same | 1D placebo build, each pair given another pair's moves, six hours before only | same | 389 of 393 ladders priced |
 | 14 | 28 Dec 2026 09:54 | same | 1D placebo scores | same | Both lose to Kalshi's price: +0.0677 and +0.1543 |
+| 15 | 28 Dec 2026 11:18 | amendment 5 + phase 2 code | Trial of the phase 2 code on 7 ladders: build, trade, score | 7 ladders | Code check only (4 fills at the fixed stake). Not a result |
+| 16 | 28 Dec 2026 11:31 | same | Phase 2 build: the scanner's candidates at every scan, nine sets of signals | development: 430 ladders, 12 pairs | 45,068 ladder scans with a book, no pricing errors |
+| 17 | 28 Dec 2026 12:33 | same | Phase 2 trade and score | same | **Discarded.** The simulated account held Yes and No of one contract side by side, which Kalshi does not allow, and so paid up to $58.97 for a position at a $20 stake. Found by a check of the fills. Its figures, for the record: +$10,646 on $41,430 (+25.7%), every pass mark met |
+| 18 | 28 Dec 2026 13:01 | same, account corrected | Phase 2 trade and score | same | Diagnostic only (amendment 5). Profit per day +$245.56, lower bound +$107.02: **pass**. Realised over expected 0.85: **pass**. Against the favourites +49.5 points: **pass** |
+| 19 | 28 Dec 2026 13:25 | same | Phase 2 realism tables, looked at after run 18 | same | See "How far to trust this" |
 
 Before run 10 the phase 1 build was tried on seven ladders to check that the code ran; nothing was scored from it.
 
-Phase 1 has been run on the development period only. No phase 2 or phase 3 test has been run and
-the holdout has not been opened.
+Before run 16 the phase 2 code was tried on seven ladders (run 15). Phases 1 and 2 have been run
+on the development period only. The holdout has not been opened.
 
 ## Phase 0.3: the fill simulator against real fills
 
@@ -387,16 +392,231 @@ Both placebos lose to Kalshi's price by a wide margin. The "one contract per lad
 a different contract in each run, because the choice uses the model's probability, which is
 why Kalshi's score differs between them; the "all contracts" rows compare like with like.
 
+## Phase 2 on the development period: would the scanner have made money?
+
+Run as a diagnostic after phase 1 failed (amendment 5 in the plan). A pass here is not a pass
+of the strategy, 1A stays failed, and the holdout has not been opened.
+
+```
+python scripts/bt_phase2.py build --period development
+python scripts/bt_phase2.py trade --period development
+python scripts/bt_phase2.py score --period development
+python scripts/bt_phase2.py realism --period development
+```
+
+The frozen scanner was run at every quarter hour from 8 September to 29 October on all 430
+ladders (12 pairs, 37 settlement days): 49,908 ladder scans, 45,068 of them with at least one
+bid in the book. Its tickets were sent to a simulated account and filled against the recorded
+order book 60 seconds later, displayed size only, held to settlement, fees as charged. As on
+Kalshi, buying No while holding Yes of the same contract closes the Yes.
+
+Two parts of the replay were rewritten for speed and each is checked to give the same answer
+as the slow original: the order book at any second (`src/bt_books.py`, checked level for level
+in `tests/test_bt_books.py`) and the pricing function the scanner calls about 16,000 times per
+ladder (same arithmetic written in line, equal bit for bit on 300,000 random inputs in
+`tests/test_bt_fast.py`). The scanner's own files are untouched.
+
+| Pass mark (section 9) | Result | |
+|---|---|---|
+| Profit per settlement day at a fixed stake: positive, one-sided 95% lower bound above zero | +$245.56 a day, lower bound +$107.02 | **Pass** |
+| Edge realised over edge the scanner expected: at least 0.5 | 0.85 (90% interval 0.57 to 1.13) | **Pass** |
+| Profit per dollar against "buy the favourites": higher, 90% interval excludes zero | +49.5 points (41.0 to 58.3) | **Pass** |
+
+Read the section "How far to trust this" before the numbers.
+
+### The live rules at a fixed $20 per contract and side
+
+| | |
+|---|---|
+| Tickets sent | 7,651 |
+| Tickets filled, at least in part | 3,995 |
+| Contracts wanted and filled | 167,268 and 102,959 (62%) |
+| Paid out, cost and fees | $37,096.45 (fees $1,110.01) |
+| Profit | +$9,085.55, 24.5% of dollars paid |
+| Settlement days | 37: 26 up, 11 down |
+| Profit per settlement day | +$245.56; lower bound +$107.02 resampling days, +$140.60 resampling weeks |
+| The scanner's own forecast of that profit | +$10,707.97 |
+
+By what the scanner called each trade:
+
+| Tier | Fills | Paid | Profit | Won | Model said | Price paid |
+|---|---|---|---|---|---|---|
+| Signal | 3,882 | $36,443.84 | +$9,147.16 | 46.2% | 47.1% | 35.8c |
+| Probe | 113 | $652.61 | -$61.61 | 13.9% | 30.1% | 14.7c |
+
+By ladder and by time to settlement:
+
+| | Fills | Paid | Profit | Per dollar |
+|---|---|---|---|---|
+| Daily ladders | 542 | $6,898.89 | +$1,351.11 | +19.6% |
+| Weekly ladders | 3,453 | $30,197.56 | +$7,734.44 | +25.6% |
+| Under 2 hours to settlement | 155 | $1,834.38 | +$376.62 | +20.5% |
+| 2 to 8 hours | 413 | $3,948.36 | +$796.64 | +20.2% |
+| 8 to 24 hours | 724 | $5,613.19 | +$929.81 | +16.6% |
+| Over 24 hours | 2,703 | $25,700.51 | +$6,982.49 | +27.2% |
+
+Every one of the twelve pairs made money (from +10% of dollars paid for NZD/USD to +36% for
+USD/CAD). Tested pair by pair with a correction for making twelve comparisons, only EUR/USD is
+distinguishable from zero on its own.
+
+*Markout.* The Kalshi midpoint five minutes after a fill stood 2.5c below the price paid on
+average (2,849 fills with a quote no wider than 20c; above the price paid on 14%), 1.9c below
+after half an hour and 1.6c below after an hour. The price does not come to the trade. The
+profit is collected at settlement or not at all.
+
+*Other stakes.* $5 a contract: $10,097.95 paid, +$3,054.05 (+30.2%). $50: $77,006.74 paid,
++$17,069.26 (+22.2%). Return per dollar falls as the stake rises because the deeper offers
+are worse.
+
+*Live sizing (secondary).* With the settings in `config.json` on an account starting at $100:
+532 fills, $2,999.96 paid, +$670.04 (+22.3% of dollars paid), ending at $770.04, with a
+largest fall from a peak of $63.20.
+
+### The ten runs
+
+The live rules are the test. The others show which parts carry the result and none of them can
+be promoted on the strength of this.
+
+| Run | Fills | Paid | Profit | Per dollar | Per day | Lower bound | Realised over expected | Live-sizing profit |
+|---|---|---|---|---|---|---|---|---|
+| The live rules | 3,995 | $37,096 | +$9,086 | +24.5% | +$245.56 | +$107.02 | 0.85 | +$670 |
+| Implied volatility only | 4,349 | $39,425 | +$7,147 | +18.1% | +$193.16 | +$72.01 | 0.63 | +$292 |
+| Realised volatility only | 4,413 | $43,505 | +$8,341 | +19.2% | +$225.44 | +$90.63 | 0.76 | +$541 |
+| No skew | 4,093 | $36,977 | +$9,338 | +25.3% | +$252.37 | +$99.05 | 0.85 | +$627 |
+| No worst-case filter | 6,389 | $54,846 | +$6,628 | +12.1% | +$179.15 | +$31.06 | 0.47 | +$763 |
+| Minimum edge 2c | 4,185 | $39,275 | +$9,250 | +23.6% | +$249.99 | +$105.86 | 0.87 | +$531 |
+| Minimum edge 8c | 3,269 | $29,636 | +$9,157 | +30.9% | +$247.49 | +$108.86 | 0.84 | +$626 |
+| Order arrives after 5 seconds | 4,065 | $38,072 | +$9,557 | +25.1% | +$258.29 | +$113.86 | 0.87 | +$692 |
+| Order arrives after 5 minutes | 3,771 | $33,200 | +$8,295 | +25.0% | +$224.19 | +$90.73 | 0.81 | +$857 |
+| Spot one minute older | 4,018 | $37,639 | +$8,995 | +23.9% | +$243.12 | +$101.76 | 0.83 | +$659 |
+
+- Speed does not carry it: an order five minutes late keeps nine-tenths of the profit, and
+  spot a minute stale changes nothing. This is not a race.
+- The worst-case filter earns its place: without it the scanner takes 60% more trades and
+  makes less money on them.
+- Skew adds nothing measurable.
+
+### Benchmarks
+
+| | Fills | Paid | Profit | Per dollar |
+|---|---|---|---|---|
+| The scanner | 3,995 | $37,096.45 | +$9,085.55 | +24.5% |
+| Buy the favourites, as written | 11,799 | $120,043.30 | -$30,030.30 | -25.0% |
+| Buy the favourites, quotes no wider than 20c | 7,609 | $86,332.05 | -$10,828.05 | -12.5% |
+| Same trades, side chosen by a coin (1,000 coins) | | | | -8.1% on average, -11.1% to -5.1% |
+
+The scanner beat the favourites by 49.5 points per dollar (90% interval 41.0 to 58.3), and by
+37.0 points (27.3 to 45.8) against the stricter version. It beat every one of the 1,000 coins;
+the other side of the contract had an offer on 89% of fills.
+
+### Guarding against a fluke
+
+- *Sign-flip test* of daily profits: at most 2 of 5,000 random flips did as well (p under 0.001).
+- *Days shuffled.* Settling each day's trades on another day's moves 2,000 times gave
+  +$10,500 on average (middle 90% +$7,667 to +$13,436). The real +$9,072 was matched or
+  beaten in 80% of shuffles. So the profit does **not** depend on a trade meeting its own
+  day's move. It comes from the average shape of Kalshi's prices against the model's, which is
+  the weaker and more durable kind of edge, and it means luck in which days moved explains
+  none of it. (3,990 fills; the rebuilt outcomes agree with Kalshi's on all of them.)
+- *Deflated Sharpe ratio.* Daily Sharpe 0.427 against 0.061 expected from the best of ten
+  worthless runs. Daily profits are lopsided to the upside (skew +2.8).
+- *Probability of backtest overfitting* across the ten runs: 0.59. The ten are so alike (daily
+  Sharpe 0.30 to 0.43) that which one ranks first in half the days says nothing about the
+  other half. Choosing among them on this data would be fitting noise.
+
+### How far to trust this
+
+Tables in this section were looked at after the results were known. None was planned and none
+has a pass mark.
+
+**1. It is one kind of trade.** Weekly ladders are 81% of the dollars and 85% of the profit,
+trades made more than a day before settlement are 69% and 77%, and 86% of all profit was
+booked on seven Fridays. The day count of 37 overstates how many independent results there
+are.
+
+**2. The opportunity shrank during the period.** Dollars the scanner found to deploy on the
+weekly settlement fell from $6,191, $6,668 and $6,776 on the three September Fridays to
+$5,837 and $3,849 in early October and $1,078 and $618 on the last two.
+
+**3. Each trade's probability was wrong; the book of trades was roughly balanced.**
+
+| The fill was a bet that | Fills | Paid | Profit | Won | Model said | Price paid |
+|---|---|---|---|---|---|---|
+| the dollar ends stronger | 2,007 | $17,351.71 | +$11,538.29 | 67.1% | 51.1% | 39.2c |
+| the dollar ends weaker | 1,603 | $15,007.75 | -$3,491.75 | 31.4% | 52.7% | 39.7c |
+| the rate ends in a range | 385 | $4,736.99 | +$1,039.01 | 24.9% | 28.0% | 19.7c |
+
+The dollar strengthened over these weeks. Bets with it won far more often than the model
+said and bets against it far less. The two errors nearly cancel, which is why realised profit
+sits close to expected, but the scanner did not choose to be balanced: it held about a sixth
+more with the dollar than against it. A period in which its book leaned the wrong way would
+look very different.
+
+**4. These were not stale orders.** 78% of fills (and 90% of the profit) took an offer that
+had changed since the previous scan a quarter of an hour earlier. Offers that had stood
+unchanged for over an hour lost money (307 fills, -6.3%). The profit comes from a standing
+disagreement with whoever quotes the weekly ladders, not from orders left behind.
+
+**5. Cheap contracts carry it.** Fills under 30c are 20% of the dollars and 52% of the
+profit; the best 1% of fills (39) made $3,536 of the $9,086.
+
+| Price paid | Fills | Paid | Profit | Per dollar | Won |
+|---|---|---|---|---|---|
+| up to 5c | 156 | $397.56 | +$645.44 | +162% | 10.3% |
+| 5c to 10c | 293 | $1,265.98 | +$793.02 | +63% | 13.6% |
+| 10c to 30c | 800 | $5,719.38 | +$3,247.62 | +57% | 30.9% |
+| 30c to 50c | 906 | $8,120.65 | +$2,564.35 | +32% | 56.6% |
+| 50c to 70c | 856 | $9,115.18 | +$1,042.82 | +11% | 67.7% |
+| 70c to 90c | 805 | $9,623.11 | +$604.89 | +6% | 86.8% |
+| over 90c | 179 | $2,854.59 | +$187.41 | +7% | 99.5% |
+
+**6. People who really traded saw the same pattern, much more weakly.** Every recorded trade
+in these ladders (38,079 trades, 1.24 million contracts, $877,762 paid with fees), from the
+side of the trader who took the offer: +0.5% of dollars paid overall. Takers lost 1.7% on daily
+ladders and made 6.0% on weekly ones; made 8.9% more than a day from settlement and lost 4.1%
+between 2 and 8 hours out; made 14% to 15% on contracts bought between 10c and 50c and lost
+6.9% on contracts bought between 70c and 90c. In this period the cheap side of a weekly ladder
+was underpriced: Kalshi's ladders were too narrow at horizons of several days. That is the
+opposite of the option market's usual error and is consistent with 1A, where the model's
+spread was about right three days out (1.12) and too wide inside a day.
+
+**7. The replay is large against the real market.** It buys 102,959 contracts where 1.27
+million traded for real: 8% overall, but 44% in USD/NOK and 93% in USD/SEK. Nobody could have
+taken that share unnoticed.
+
+| | Fills | Paid | Profit | Per dollar |
+|---|---|---|---|---|
+| A real trader later bought that offer, at that price or better | 1,986 | $18,480.37 | +$2,877.63 | +15.6% |
+| No real trader ever did | 2,009 | $18,616.08 | +$6,207.92 | +33.4% |
+
+Half the fills took an offer that somebody else also took later, so that offer was certainly
+there to be hit. Those fills made 15.6%. The other half, which nobody is recorded taking, made
+twice as much. They were in the recorded book (25 of 25 sampled fills were confirmed in the
+raw file by a separate, slower replay), but the only proof an offer can be taken is someone
+taking it, and for that half there is none.
+
+**8. What the replay assumes.** An order sent a minute after the scan gets exactly what the
+recorded book shows; the quoting firm never reacts to being hit; and positions are never
+closed early. The first was checked against 15 real fills. The second cannot be tested from
+history.
+
+**9. It is the development period.** These are the weeks the code was built on, and a failed
+phase came before this one.
+
+### What it says about the 1A failure
+
+1A found the model's spread too wide inside a day. That did not cost money here because the
+scanner did most of its trading where the spread was about right (several days out) and where
+Kalshi's own ladder was narrower still. The under-a-day trades still made 17% to 20% per
+dollar, on three-tenths of the money.
+
 ## Where this leaves the sequence
 
-Phase 0 is complete. Phase 1 has been run on the development period: 1A failed its pass mark
-and 1B passed. By the plan's rule a failed phase stops the sequence, so phase 2 (the trading
-replay) has not been run and the holdout has not been opened.
+Phase 0 is complete. Phase 1 on development: 1A failed, 1B passed. Phase 2 on development, run
+as a diagnostic at the account holder's request: all three pass marks met, with the
+reservations above. The holdout (1 November to 25 December) is sealed. Opening it is the only
+way to learn whether any of this holds outside the weeks it was built on, and it can be opened
+once.
 
-What the two results say together: the model ranks contracts slightly better than Kalshi's
-tradable quotes do, and its probabilities are too spread out, valuing favourites too low and
-longshots too high. What happens next is the account holder's decision.
-
-Two candidates are added to the phase 4 list and are not acted on here: the level of
-volatility the model uses (implied volatility alone was too high in this period), and the
-overnight quote's place in the curve (it made the spread wider, not more accurate).
+Added to the phase 4 list, not acted on: the scanner's lean in dollar direction; probes (113
+fills, no profit); whether to trade daily ladders at all inside 24 hours.
