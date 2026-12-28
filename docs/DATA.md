@@ -112,9 +112,38 @@ last quote in the minute), `bid_high`, `bid_low`, `ask_high`, `ask_low`, and `up
 | `rr_1w`, `bf_1w` | One-week 25-delta risk reversal and butterfly, in volatility points: the skew and curvature of the smile |
 | `pts_1w`, `pts_on` | Forward points for one week and overnight, as quoted |
 
-The live scanner also reads two-week volatility. Where LSEG does not permit an item's
-intraday history on this account, the item is simply absent for that currency, and a replay
-has to interpolate between one week and one month where the live system uses two weeks.
+Not every item exists for every currency. Of the 27, as downloaded on 28 December 2026
+(81 files, 92 MB):
+
+| Item | Currencies with history |
+|---|---|
+| Spot every minute, around the clock | 21. BRL, CNY, IDR, INR, MYR and PHP only quote during their local sessions |
+| One-week and one-month volatility, butterfly | all 27 |
+| One-week risk reversal | 26 (not MYR) |
+| Overnight volatility | 14: AUD, CAD, CHF, CNY, EUR, GBP, JPY, MXN, NOK, NZD, PLN, SEK, SGD, TRY |
+| Two-week volatility | 6: BRL, CAD, CNY, EUR, JPY, TRY |
+| Forward points | 26 (not BRL) |
+
+The live scanner reads overnight and two-week volatility where they exist. A replay has to
+rebuild them where they do not, and the currencies that do have them are the test of any
+rebuilding method.
+
+**Check against settlement.** For each settled ladder, the LSEG mid in the settlement minute
+was compared with the rate Kalshi settled on (which comes from a different feed, Pyth). In
+basis points, hundredths of a percent:
+
+| Currencies | Ladders matched | Typical gap | 95% within |
+|---|---|---|---|
+| EUR, JPY, CAD, GBP, AUD, CHF, MXN | 587 of 590 | 0.4 to 1.8 | 3.4 to 7.7 |
+| NZD, NOK | 150 of 151 | 2.9 to 4.3 | 17 to 22 |
+| SEK, PLN, CZK, HUF, ZAR, TRY, SGD, HKD, CNH, KRW, THB, TWD | 181 of 181 | 0.1 to 1.5 | 0.4 to 22 |
+| BRL | 70 of 74 | 3.9 | 24 |
+| CNY, PHP | 18 of 32 | 0.7 to 2.0 | 1.2 to 4.9 |
+| INR, IDR, MYR | 3 of 104 | no LSEG quote within 45 minutes of settlement | |
+
+Gaps this small confirm that the two stores share a clock. The last two rows are a real hole:
+for those currencies the composite LSEG quote is asleep when Kalshi settles at 5pm New York,
+so a replay cannot price them near settlement from this data.
 
 ### Reading it
 
