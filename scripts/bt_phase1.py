@@ -45,6 +45,13 @@ sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 OUT = ROOT / "data" / "vendor" / "backtest" / "phase1"
 PERIODS = {"development": ("2026-09-08", "2026-10-30"), "holdout": ("2026-11-01", "2026-12-26")}
 EXCLUDED = {"USDINR", "USDIDR", "USDMYR"}
+# the pairs with ladders through the development period. In the holdout these are the primary set;
+# pairs first listed in December are built and scored apart (--set new).
+PRIMARY = ["AUDUSD", "EURUSD", "GBPUSD", "NZDUSD", "USDBRL", "USDCAD", "USDCHF", "USDINR", "USDJPY", "USDMXN", "USDNOK", "USDSEK"]
+
+
+def base(a):
+    return a.period + ("_new" if a.set == "new" else "")
 FRESH_ONLY = {"USDBRL", "USDCNY", "USDPHP"}
 HORIZONS = [0.5, 2, 6, 24, 72]                             # hours before settlement
 HEADLINE = 6
@@ -122,6 +129,7 @@ def build(a):
     r = Replay(books="none")
     t = r.ladder_table
     t = t[(t.Tts >= lo) & (t.Tts < hi) & ~t.pair.isin(EXCLUDED)]
+    t = t[t.pair.isin(PRIMARY)] if a.set == "primary" else t[~t.pair.isin(PRIMARY)]
     if a.pairs:
         t = t[t.pair.isin(a.pairs.split(","))]
     jobs = [(p, e, T, o, a.shift_hours, SWAP.get(p) if a.swap else None) for p, e, T, o in zip(t.pair, t.event_ticker, t.Tts, t.opens)]
@@ -129,7 +137,7 @@ def build(a):
         jobs = [j for j in jobs if j[5]]
     if a.max:
         jobs = jobs[:: max(1, len(jobs) // a.max)]
-    out = OUT / (a.period + (f"_shift{a.shift_hours}h" if a.shift_hours else "") + ("_swap" if a.swap else ""))
+    out = OUT / (base(a) + (f"_shift{a.shift_hours}h" if a.shift_hours else "") + ("_swap" if a.swap else "") + a.out_suffix)
     out.mkdir(parents=True, exist_ok=True)
     print(f"{a.period}: {len(jobs)} ladders settling {lo.date()} to {hi.date()} (exclusive), LSEG shifted {a.shift_hours}h", flush=True)
     lad, con, t0 = [], [], time.time()
@@ -202,7 +210,7 @@ def logit_fit(X, y, iters=50):
     return b
 
 
-def score_moves(L, con):
+def score_moves(L, con, race=True):
     import bt_stats as st
     print("\n=== 1A  Does the exchange rate move as far as the model says?")
     sv = con.dropna(subset=["settle_value"]).groupby("event_ticker").settle_value.first()
@@ -234,6 +242,8 @@ def score_moves(L, con):
     print("with and without an overnight volatility quote (all horizons up to 24 hours):")
     y = x[x.h <= 24]
     print(y.groupby("has_on").agg(moves=("z", "size"), variance=("z", lambda v: float(np.mean(v ** 2)))).round(3).to_string())
+    if not race:                                           # a rehearsal prints nothing built from real prices
+        return ok
     print("\nvolatility forecast race, QLIKE loss (lower is better; 0 is a perfect forecast):")
     race = []
     for h, g in list(x[x.w_real.notna() & (x.w_week > 0)].groupby("h")):
@@ -360,9 +370,9 @@ def placebo(a):
     print("\n=== 1D  Placebos: the model fed the wrong information. 6 hours before settlement, Kalshi quotes no wider than 20c.")
     rows = []
     for label, sub in (("real", ""), ("LSEG as it stood 24 hours earlier", "_shift24h"), ("each pair given another pair's moves", "_swap")):
-        if not (OUT / (a.period + sub) / "ladders.parquet").exists():
+        if not (OUT / (base(a) + sub) / "ladders.parquet").exists():
             continue
-        L, C, con = load(a.period, sub)
+        L, C, con = load(base(a), sub)
         res = con.set_index("market_ticker").result
         c = C.merge(L[["event", "t", "pair", "T", "h"]], on=["event", "t"])
         c = with_quotes(c[c.h == HEADLINE])
@@ -380,23 +390,52 @@ def placebo(a):
     print("difference = model minus Kalshi; negative favours the model. A placebo should not be negative.")
 
 
+def recheck(a):
+    """Compare a rebuild (build --out-suffix _recheck) with the build on file: every probability must be identical."""
+    bad = 0
+    for sub in ("", "_shift24h", "_swap"):
+        new, old = OUT / (base(a) + sub + "_recheck"), OUT / (base(a) + sub)
+        if not new.exists():
+            continue
+        for name, keys in (("ladders.parquet", ["event", "t"]), ("model.parquet", ["event", "t", "ticker"])):
+            x, y = (pd.read_parquet(d / name).sort_values(keys).reset_index(drop=True) for d in (new, old))
+            same = x.shape == y.shape and all(x[c].equals(y[c]) for c in x.columns)
+            bad += not same
+            print(f"  {'identical' if same else 'DIFFERENT'}: {old.name}/{name} ({len(y):,} rows)")
+    print("rebuild identical to the build on file" if not bad else "REBUILD DIFFERS")
+    raise SystemExit(1 if bad else 0)
+
+
 def score(a):
-    L, C, con = load(a.period)
-    print(f"{a.period}: {L.event.nunique()} ladders, {len(L):,} ladder-moments, {len(C):,} contract rows; pairs {sorted(L.pair.unique())}")
-    ok_a = score_moves(L, con)
+    L, C, con = load(base(a))
+    print(f"{base(a)}{' (REHEARSAL: invented outcomes)' if a.blind else ''}: {L.event.nunique()} ladders, {len(L):,} ladder-moments, {len(C):,} contract rows; pairs {sorted(L.pair.unique())}")
+    ok_a = score_moves(L, con, race=not a.blind)
     ok_b, _ = score_forecasts(L, C, con)
-    score_drift(L, C, con)
+    if not a.blind:                                        # 1C is built from real Kalshi prices, not outcomes: not shown in a rehearsal
+        score_drift(L, C, con)
     print(f"\nPhase 1 on {a.period}: 1A {'PASS' if ok_a else 'FAIL'}, 1B {'PASS' if ok_b else 'FAIL'}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["build", "score", "placebo"])
+    ap.add_argument("step", choices=["build", "score", "placebo", "recheck"])
     ap.add_argument("--period", choices=list(PERIODS), default="development")
     ap.add_argument("--pairs", default="")
     ap.add_argument("--max", type=int, default=0, help="build: only about this many ladders (for a trial run)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--shift-hours", type=int, default=0, help="build: placebo, read LSEG as it stood this many hours earlier")
     ap.add_argument("--swap", action="store_true", help="build: placebo, each pair follows another pair's moves")
+    ap.add_argument("--set", default="primary", choices=["primary", "new"], help="the development pairs, or the pairs first listed in December")
+    ap.add_argument("--blind", action="store_true", help="rehearsal: score against invented outcomes (kac_store._made_up)")
+    ap.add_argument("--out-suffix", default="", help="build: write to a folder with this suffix (used to rebuild and compare)")
     a = ap.parse_args()
-    {"build": build, "score": score, "placebo": placebo}[a.step](a)
+    import os
+    if bool(os.environ.get("BT_BLIND")) and not a.blind:
+        raise SystemExit("BT_BLIND is set in the environment but --blind was not given: refusing to run")
+    if a.blind:
+        os.environ["BT_BLIND"] = "1"
+    if a.period == "holdout" and (a.pairs or a.max):
+        raise SystemExit("the holdout is run whole: --pairs and --max are refused")
+    if a.period == "holdout" and a.step != "build" and not a.blind and os.environ.get("BT_HOLDOUT_RUN") != "1":
+        raise SystemExit("scoring the holdout for real is done once, by scripts/bt_holdout.py open")
+    {"build": build, "score": score, "placebo": placebo, "recheck": recheck}[a.step](a)

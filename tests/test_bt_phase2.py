@@ -62,6 +62,46 @@ def test_fixed_stake_settings():
     assert len(P.RUNS) == 10 and set(v for v, _ in P.RUNS.values()) == set(P.SIG)
 
 
+def test_weeks_and_expected():
+    assert list(P.week_of(["2026-11-02", "2026-11-06", "2026-11-09", "2026-12-25"])) == ["2026-11-02", "2026-11-02", "2026-11-09", "2026-12-21"]
+    d = pd.DataFrame(dict(tier=["SIGNAL", "LOCK"], filled=[10, 4], fair=[0.6, 1.0], cost=[4.0, 3.6], fee=[0.17, 0.05], t_edge=[0.18, 0.08]))
+    e = P.with_expected(d).exp_profit
+    assert abs(e[0] - (10 * 0.6 - 4.0 - 0.17)) < 1e-9 and abs(e[1] - 4 * 0.08 / 2) < 1e-9
+
+
+def test_unsettled_and_rehearsal_guards():
+    import argparse
+    d = pd.DataFrame(dict(void=[False, True, False], out=[5.0, 7.0, 3.0], event=["A", "B", "A"], blind=[False, False, False]))
+    assert len(P.settled_only(d)) == 2 and len(d) == 3                 # fills in unsettled contracts are left out, the input is untouched
+    real, blind = argparse.Namespace(blind=False), argparse.Namespace(blind=True)
+    assert P.genuine(d, real) is d
+    try:
+        P.genuine(d, blind)
+        raise AssertionError("a file settled on real outcomes was accepted by a rehearsal")
+    except SystemExit:
+        pass
+    try:
+        P.genuine(d.assign(blind=True), real)
+        raise AssertionError("a rehearsal file was accepted by a real run")
+    except SystemExit:
+        pass
+
+
+def test_invented_outcomes():
+    import kac_store as ks
+    c = pd.DataFrame(dict(event_ticker=["E1"] * 4 + ["E2"] * 2, market_ticker=list("abcdef"),
+                          strike_type=["greater", "greater", "between", "less", "greater", "greater"],
+                          floor_strike=[1.10, 1.20, 1.10, None, 150.0, 151.0], cap_strike=[None, None, 1.20, 1.10, None, None],
+                          result=["yes", "no", "yes", "no", None, None], settle_value=[1.15, 1.15, 1.15, 1.15, None, None]))
+    m = ks._made_up(c)
+    assert m.result[4] is None and m.result[5] is None and m.settle_value[4:].isna().all()     # an unsettled contract stays unsettled
+    v = m.settle_value[0]
+    assert (m.settle_value[:4] == v).all()                             # one invented rate per ladder
+    want = ["yes" if v > 1.10 else "no", "yes" if v > 1.20 else "no", "yes" if 1.10 <= v <= 1.20 else "no", "yes" if v < 1.10 else "no"]
+    assert list(m.result[:4]) == want                                  # results follow from the invented rate
+    assert list(c.result[:4]) == ["yes", "no", "yes", "no"]            # the real table is not touched
+
+
 if __name__ == "__main__":
     for k, v in list(globals().items()):
         if k.startswith("test_"):

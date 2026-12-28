@@ -13,6 +13,7 @@ Nothing here can see ahead of `now`: quotes come from lseg_store (bars that had 
 books from the recorded file replayed up to that second, statistics from the days before.
 """
 import json, math, statistics, sys
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -101,6 +102,7 @@ class Replay:
         self._mk = (None, None)
         self._qs = (None, None)
         self._stats = {}
+        self.missed = Counter()                        # inputs the stores could not supply, by kind and currency
         S.get, S.books = self._get, self._books        # the scanner now reads the stores
         S.prob_above = prob_above                      # same numbers as the scanner's own, quicker
 
@@ -156,6 +158,7 @@ class Replay:
             try:
                 q = ls.quotes_at(c, self.now - self.lseg_shift, quality=self.quality)
             except FileNotFoundError:
+                self.missed[f"no LSEG file for {c}"] += 1
                 return None
             self._qs = (key, q and dict(q, vol=dict(q["vol"])))
         if q and self.spot:
@@ -176,6 +179,7 @@ class Replay:
             try:
                 self._stats[c, day] = ls.history_stats(c, day)
             except Exception:
+                self.missed[f"no history statistics for {c}"] += 1
                 self._stats[c, day] = None
         return self._stats[c, day]
 
@@ -229,5 +233,7 @@ class Replay:
     @staticmethod
     def _schedules():
         """Pyth feed hours: the latest copy the live scanner cached. The rules are weekly, so one copy serves."""
-        files = sorted((ROOT / "data" / "scans" / "cache").glob("pyth_*.json"))
-        return json.loads(files[-1].read_text()) if files else {}
+        pinned = ROOT / "data" / "vendor" / "backtest" / "pyth_schedule.json"
+        if not pinned.exists():                        # one named copy, so a run cannot pick up a newer file part way through
+            raise RuntimeError(f"the replay needs the pinned copy of the settlement feed's hours: {pinned}")
+        return json.loads(pinned.read_text())

@@ -41,7 +41,31 @@ def contracts(include_old=False):
     volume         contracts traded over its life; days_recorded, book_changes from the order book files
     """
     c = pd.read_parquet(DER / "contracts.parquet")
+    if os.environ.get("BT_BLIND"):
+        c = _made_up(c)
     return c if include_old else c[~c.settled_before_recording].reset_index(drop=True)
+
+
+def _made_up(c):
+    """Rehearsal only (BT_BLIND set): invented settlement rates and the results that follow from them.
+
+    Lets every scoring script be run end to end on a period before anyone has seen how its
+    contracts really settled. Each ladder gets a rate near the middle of its strikes; nothing
+    real is used, so the output says nothing about the real outcomes."""
+    import numpy as np
+    c = c.copy()
+    events = sorted(c.event_ticker.dropna().unique())
+    z = dict(zip(events, np.random.default_rng(20261228).normal(0, 0.004, len(events))))
+    lo, hi = c.floor_strike.astype(float), c.cap_strike.astype(float)
+    centre = lo.groupby(c.event_ticker).transform("median").fillna(hi.groupby(c.event_ticker).transform("median"))
+    v = (centre * np.exp(c.event_ticker.map(z).astype(float))).round(4)
+    st = c.strike_type
+    yes = np.select([st == "greater", st == "greater_or_equal", st == "less", st == "less_or_equal", st == "between"],
+                    [v > lo, v >= lo, v < hi, v <= hi, (v >= lo) & (v <= hi)], default=False)
+    real_missing = ~c.result.isin(["yes", "no"])               # which contracts have no result is kept; what the result was is not
+    c["settle_value"] = v.where(~real_missing)
+    c["result"] = np.where(st.isna() | v.isna() | real_missing, None, np.where(yes, "yes", "no"))
+    return c
 
 
 def files():

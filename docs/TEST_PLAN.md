@@ -467,6 +467,32 @@ Choices section 6 left open, fixed here before the first run:
 - *Overfitting corrections.* Probability of backtest overfitting on the ten runs' daily
   profits at fixed stake, eight blocks. Deflated Sharpe ratio with ten trials.
 
+**Amendment 6, 28 December 2026: the holdout is opened although phase 1 failed, and how.**
+Made after runs 10 to 19, knowing every development result, and before any holdout forecast or
+trade has been scored.
+
+Under the plan as registered the model failed at 1A, and section 9 says a failed phase stops
+the sequence. The account holder decided to open the holdout all the same. What it tests is a
+hypothesis formed after development: the replay profits although 1A fails.
+[`HOLDOUT_PROTOCOL.md`](HOLDOUT_PROTOCOL.md) sets out the whole procedure and was reviewed by
+three independent reviewers before the code was tagged `holdout-v1`. What it changes or adds:
+
+- *Two verdicts.* "As registered": 1A, 1B and the three phase 2 marks all met on the holdout.
+  "Amendment 6": the three phase 2 marks alone. No pass mark in section 9 is altered.
+- *Phase 2 is run on the holdout whatever 1A and 1B show there.*
+- *The verdict on the three marks is given four outcomes* (pass, inconclusive, fail, not
+  assessable) with exact definitions, and a pass must clear four gates to count in full: profit
+  on offers real traders also took, a test on whole weeks, profit without the best day, and
+  profit had the book leaned the other way on the dollar.
+- *The pairs Kalshi first listed in December* are run and reported apart, as section 7.3
+  already required.
+- *Eight weekly ladders of 25 December that Kalshi has not settled* are left out and reported
+  later as an addendum, with nothing recomputed.
+- *Secondary questions* suggested by development are written down with the result that counts
+  as repeated, before the holdout is opened.
+- *The holdout is not earlier than the scanner*, which was written on 24 to 27 December. This
+  was always true and the plan did not say it.
+
 ## References
 
 - Bailey, Borwein, López de Prado and Zhu (2017), "The probability of backtest overfitting", *Journal of Computational Finance*.

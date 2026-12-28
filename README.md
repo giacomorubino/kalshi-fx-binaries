@@ -155,6 +155,7 @@ The full design, its rules and its known gaps are in
 | [`docs/API_NOTES.md`](docs/API_NOTES.md) | Kalshi API notes: authentication, the YES-centric order model, order book semantics |
 | [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) | How the strategy will be tested against history: the tests, their order, the data split and the pass marks, committed before any result |
 | [`docs/BACKTEST_RESULTS.md`](docs/BACKTEST_RESULTS.md) | Every test run so far and its result, failures included |
+| [`docs/HOLDOUT_PROTOCOL.md`](docs/HOLDOUT_PROTOCOL.md), [`docs/HOLDOUT_MANIFEST.json`](docs/HOLDOUT_MANIFEST.json) | How the second half of the history is opened once: what is frozen, the verdict rule, the rehearsal on invented outcomes, the review; and the hashes of every input and output |
 | [`docs/DATA.md`](docs/DATA.md) | Data sources, and the historical store: every FX order book since September 2026, its tables and integrity checks |
 | `src/fx_pricer.py`, `src/lseg_feed.py` | Pricer (digital off the smile, variance clock, settlement-feed hours, Kelly) and the LSEG feed |
 | `scripts/fx_scan.py`, `scripts/fx_trade.py` | Scanner and order handling |
@@ -162,7 +163,7 @@ The full design, its rules and its known gaps are in
 | `scripts/arb.py`, `scripts/replay.py`, `scripts/snapshot.py` | Riskless-arbitrage scan, offline replay of recorded order books, position marking at executable bids |
 | `src/fair_value.py`, `scripts/scan.py` | The September pricer and manual scanner, kept as the record of what was used then |
 | `scripts/kac_download.py`, `scripts/kalshi_outcomes.py`, `scripts/kac_build.py` | Historical store: download every recorded FX order book, fetch how each contract settled, check every file and build the analysis tables |
-| `src/bt_feed.py`, `src/bt_fill.py`, `src/bt_stats.py`, `src/bt_books.py`, `scripts/bt_phase0.py`, `scripts/bt_inputs.py`, `scripts/bt_phase1.py`, `scripts/bt_phase2.py` | Backtest: the live scanner's own code run at any past moment from the stores, a fill simulator against recorded order books, and scoring with day-level resampling and overfitting corrections |
+| `src/bt_feed.py`, `src/bt_fill.py`, `src/bt_stats.py`, `src/bt_books.py`, `scripts/bt_phase0.py`, `scripts/bt_inputs.py`, `scripts/bt_phase1.py`, `scripts/bt_phase2.py`, `scripts/bt_holdout.py` | Backtest: the live scanner's own code run at any past moment from the stores, a fill simulator against recorded order books, and scoring with day-level resampling and overfitting corrections |
 | `scripts/lseg_history.py`, `src/lseg_store.py` | LSEG spot and option quotes, minute by minute, and a reader that returns them as the scanner would have seen them at any past moment |
 | `src/kac_store.py`, `src/kalshi_book.py` | Reading the store: a ladder or a full book at any past moment, and the fill an order of a given size would have got |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |
