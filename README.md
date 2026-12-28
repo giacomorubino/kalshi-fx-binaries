@@ -93,6 +93,7 @@ The full design, its rules and its known gaps are in
 | [`TRADE_LOG.md`](TRADE_LOG.md) | Chronological log of every order: filled, partial and cancelled |
 | [`docs/LESSONS.md`](docs/LESSONS.md) | Post-mortem of the first cycle: what worked, what cost money, what changed |
 | [`docs/API_NOTES.md`](docs/API_NOTES.md) | Kalshi API notes: authentication, the YES-centric order model, order book semantics |
+| [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) | How the strategy will be tested against history: the tests, their order, the data split and the pass marks, committed before any result |
 | [`docs/DATA.md`](docs/DATA.md) | Data sources, and the historical store: every FX order book since September 2026, its tables and integrity checks |
 | `src/fx_pricer.py`, `src/lseg_feed.py` | Pricer (digital off the smile, variance clock, settlement-feed hours, Kelly) and the LSEG feed |
 | `scripts/fx_scan.py`, `scripts/fx_trade.py` | Scanner and order handling |
