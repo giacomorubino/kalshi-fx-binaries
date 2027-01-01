@@ -271,12 +271,51 @@ observation; recorded because the grid was drawn before the outcome, not after.
 From 24 December 2026 orders are chosen, sized and sent by the scanner
 (`scripts/fx_scan.py`, `scripts/fx_trade.py`; see
 [`docs/SCANNER.md`](docs/SCANNER.md)). Each order is logged with the model's
-fair value and worst-case edge at the moment it was sent.
+fair value and worst-case edge at the moment it was sent. Every order is
+immediate-or-cancel: it takes what is offered at or below its limit and the rest
+is cancelled at once.
 
-| Time (UTC) | Contract | Side | Order | Filled | Fair value | Worst-case edge | Result |
-|---|---|---|---|---|---|---|---|
-| 24 Dec 22:33 | USDCAD weekly, above 1.433 (25 Dec) | YES | 5 @ 95c, immediate-or-cancel | 5 @ 95.0c | 100c | +2.7c | **WIN**, settled 1.4347, **+$0.23** |
+33 orders to 1 January 2027, 32 filled. A signal is an edge that held under every
+input tried; a probe is a small order on a quote the model could not fully stand behind.
+A position built by more than one order has one result. Position-level results are in
+[`PNL.md`](PNL.md).
 
-The contract's observation time fell on Christmas Day, when the settlement feed
+| Time (UTC) | Contract | Side | Order | Filled | Fair value | Worst-case edge | Tier | Result |
+|---|---|---|---|---|---|---|---|---|
+| 24 Dec 22:33 | USDCAD weekly, above 1.433 (25 Dec) | YES | 5 @ 95c | 5 @ 95.0c | 100c | +2.7c | Probe | **WIN** |
+| 27 Dec 22:01 | USDSGD daily, above 1.3000 (28 Dec) | NO | 8 @ 58c | 8 @ 58.0c | 89c | +12.0c | Probe | LOSS |
+| 27 Dec 22:01 | USDSGD daily, above 1.3010 (28 Dec) | NO | 15 @ 73c | 15 @ 73.0c | 98c | +10.1c | Signal | LOSS |
+| 27 Dec 22:01 | USDSGD daily, above 1.3020 (28 Dec) | NO | 10 @ 86c | 10 @ 86.0c | 100c | +4.2c | Signal | **WIN** |
+| 27 Dec 22:15 | USDPLN daily, above 4.1600 (28 Dec) | NO | 6 @ 77c | 6 @ 77.0c | 100c | +9.4c | Probe | **WIN** |
+| 27 Dec 22:45 | USDSGD daily, above 1.2980 (28 Dec) | YES | 3 @ 77c | 3 @ 77.0c | 97c | +2.3c | Signal | **WIN** |
+| 27 Dec 23:30 | USDPLN daily, above 4.1500 (28 Dec) | NO | 5 @ 74c | 5 @ 74.0c | 96c | +3.2c | Signal | LOSS |
+| 28 Dec 01:00 | USDPLN daily, above 4.1400 (28 Dec) | NO | 2 @ 62c | 2 @ 62.0c | 85c | +2.4c | Signal | LOSS |
+| 28 Dec 02:45 | USDPHP daily, above 64.2000 (28 Dec) | YES | 13 @ 36c | 13 @ 36.0c | 59c | −9.1c | Probe | **WIN** |
+| 28 Dec 06:00 | USDHKD daily, above 7.8400 (28 Dec) | YES | 3 @ 32c | 3 @ 32.0c | 57c | +2.6c | Signal | LOSS |
+| 28 Dec 06:15 | USDHKD daily, above 7.8405 (28 Dec) | YES | 20 @ 19c | 20 @ 19.0c | 46c | +0.5c | Probe | LOSS |
+| 28 Dec 14:48 | AUDUSD weekly, above 0.657 (31 Dec) | NO | 16 @ 79c | 16 @ 79.0c | 93c | +9.1c | Signal | **WIN** |
+| 28 Dec 14:48 | AUDUSD weekly, above 0.655 (31 Dec) | NO | 11 @ 72c | 11 @ 72.0c | 85c | +8.2c | Signal | **WIN** |
+| 28 Dec 14:48 | AUDUSD weekly, above 0.645 (31 Dec) | YES | 3 @ 72c | 3 @ 72.0c | 84c | +7.0c | Signal | **WIN** |
+| 28 Dec 15:01 | AUDUSD weekly, above 0.645 (31 Dec) | YES | 4 @ 72c | 4 @ 72.0c | 85c | +8.0c | Signal | **WIN** |
+| 28 Dec 17:18 | AUDUSD weekly, above 0.645 (31 Dec) | YES | 2 @ 74c | 2 @ 74.0c | 85c | +6.6c | Signal | **WIN** |
+| 28 Dec 22:45 | EURUSD weekly, above 1.079 (31 Dec) | NO | 4 @ 92c | 4 @ 92.0c | 97c | +1.2c | Signal | **WIN** |
+| 28 Dec 23:30 | USDCAD weekly, above 1.439 (31 Dec) | NO | 5 @ 67c | 5 @ 67.0c | 77c | +4.3c | Signal | LOSS |
+| 28 Dec 23:30 | USDCAD weekly, above 1.427 (31 Dec) | YES | 7 @ 81c | 7 @ 81.0c | 92c | +5.6c | Signal | **WIN** |
+| 29 Dec 02:00 | USDPHP daily, above 64.3500 (29 Dec) | NO | 17 @ 28c | 17 @ 28.0c | 40c | −6.0c | Probe | **WIN** |
+| 29 Dec 02:45 | USDTRY daily, above 51.6200 (29 Dec) | NO | 67 @ 7c | 67 @ 7.0c | 18c | −7.5c | Probe | LOSS |
+| 29 Dec 11:12 | USDMYR daily, above 4.1550 (29 Dec) | NO | 40 @ 11c | 40 @ 11.0c | 31c | −6.1c | Probe | LOSS |
+| 29 Dec 11:12 | USDHKD daily, above 7.8355 (29 Dec) | NO | 64 @ 7c | 64 @ 7.0c | 16c | −2.3c | Probe | LOSS |
+| 29 Dec 12:00 | USDIDR daily, above 18480.00 (29 Dec) | NO | 4 @ 44c | 4 @ 44.0c | 78c | −12.6c | Probe | **WIN** |
+| 30 Dec 00:45 | USDTRY daily, above 51.7800 (30 Dec) | NO | 7 @ 64c | 7 @ 64.0c | 94c | +0.5c | Probe | **WIN** |
+| 30 Dec 01:00 | USDMYR daily, above 4.1400 (30 Dec) | NO | 18 @ 8c | 18 @ 8.0c | 24c | +5.8c | Signal | LOSS |
+| 30 Dec 01:00 | USDMYR daily, above 4.1450 (30 Dec) | NO | 13 @ 16c | none | 38c | +7.7c | Signal | not filled, the offer had gone |
+| 30 Dec 01:15 | USDTRY daily, above 51.7200 (30 Dec) | NO | 6 @ 35c | 6 @ 35.0c | 58c | +5.7c | Signal | LOSS |
+| 30 Dec 02:46 | USDPHP daily, above 64.1000 (30 Dec) | NO | 22 @ 21c | 22 @ 21.0c | 36c | −11.8c | Probe | LOSS |
+| 30 Dec 04:01 | USDTRY daily, above 51.7200 (30 Dec) | NO | 3 @ 34c | 3 @ 34.0c | 60c | +8.6c | Signal | LOSS |
+| 30 Dec 07:30 | USDMYR daily, above 4.1750 (30 Dec) | YES | 50 @ 5c | 50 @ 5.0c | 16c | −4.4c | Probe | LOSS |
+| 30 Dec 08:15 | USDMYR daily, above 4.1700 (30 Dec) | YES | 9 @ 21c | 9 @ 21.0c | 40c | +7.0c | Signal | **WIN** |
+| 30 Dec 08:30 | USDMYR daily, above 4.1800 (30 Dec) | YES | 28 @ 6c | 28 @ 6.0c | 21c | +7.0c | Signal | LOSS |
+
+The first contract's observation time fell on Christmas Day, when the settlement feed
 is shut. Kalshi settled on the feed's last price before the close, as its rules
 state, which is what the scanner had priced.

@@ -41,14 +41,14 @@ reconciled against the exchange's own records through its API.
 
 ## Results
 
-FX contracts, as of 27 December 2026.
+FX contracts, as of 1 January 2027.
 
 | | |
 |---|---|
-| **Return on capital deployed** | **+82.3%** |
-| **Realised P&L** | **+$86.27** on $104.82 deployed |
-| Positions settled | 14: 6 win / 8 loss (43% hit rate) |
-| Fees paid | $3.90 (3.7% of capital deployed) |
+| **Return on capital deployed** | **+31.9%** |
+| **Realised P&L** | **+$73.25** on $229.92 deployed |
+| Positions settled | 42: 19 win / 23 loss (45% hit rate) |
+| Fees paid | $7.82 (3.4% of capital deployed) |
 | Open positions | none |
 
 Regenerate with `python scripts/pnl.py`. Position-level detail is in
@@ -57,7 +57,7 @@ Regenerate with `python scripts/pnl.py`. Position-level detail is in
 
 ## Performance
 
-Fourteen settled positions cannot show an edge, so the scanner was replayed against history: every Kalshi
+Forty-two settled positions cannot show an edge, so the scanner was replayed against history: every Kalshi
 FX order book from September to December 2026, bought from a data vendor, with LSEG spot and option quotes
 minute by minute. The replay runs the live scanner's own code every quarter of an hour and fills its orders
 against the recorded order book a minute later, at the size shown and with fees as charged.

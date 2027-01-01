@@ -11,7 +11,7 @@ python scripts/pnl.py                # positions, results and totals
 Scope: FX contracts. Other markets traded on the same account are not part of
 this record.
 
-**Last updated:** 27 December 2026 · no open positions
+**Last updated:** 1 January 2027 · no open positions
 
 ---
 
@@ -19,10 +19,10 @@ this record.
 
 | | |
 |---|---|
-| **Return on capital deployed** | **+82.3%** |
-| **Realised P&L** | **+$86.27** on $104.82 deployed |
-| Positions settled | 14 — 6W / 8L (43%) |
-| Fees | $3.90 (3.7% of deployed) |
+| **Return on capital deployed** | **+31.9%** |
+| **Realised P&L** | **+$73.25** on $229.92 deployed |
+| Positions settled | 42 — 19W / 23L (45%) |
+| Fees | $7.82 (3.4% of deployed) |
 
 ---
 
@@ -180,16 +180,62 @@ taker. The USD/JPY 4–5c legs paid **6.7% of premium** in fees. See
 
 ## Cycle 3 — December 2026, automated scanner
 
-The first order chosen, sized and sent by the scanner (see
-[`docs/SCANNER.md`](docs/SCANNER.md)), and the first with fair value logged at
-entry.
+From 24 December orders are chosen, sized and sent by the scanner (see
+[`docs/SCANNER.md`](docs/SCANNER.md)), with the model's fair value logged at entry.
+Every order is in [`TRADE_LOG.md`](TRADE_LOG.md).
 
 | Position | Side | Qty | Entry | Cost | Fair value at entry | Result | Payout | Fees | Net |
 |---|---|---|---|---|---|---|---|---|---|
 | USDCAD Above 1.433 (25 Dec weekly) | YES | 5 | 95.0c | $4.75 | 100c | WIN | $5.00 | $0.02 | +$0.23 |
+| USDHKD Above 7.8400 (28 Dec daily) | YES | 3 | 32.0c | $0.96 | 57c | LOSS | $0.00 | $0.05 | −$1.01 |
+| USDHKD Above 7.8405 (28 Dec daily) | YES | 20 | 19.0c | $3.80 | 46c | LOSS | $0.00 | $0.22 | −$4.02 |
+| USDPHP Above 64.2000 (28 Dec daily) | YES | 13 | 36.0c | $4.68 | 59c | WIN | $13.00 | $0.21 | +$8.11 |
+| USDPLN Above 4.1400 (28 Dec daily) | NO | 2 | 62.0c | $1.24 | 85c | LOSS | $0.00 | $0.03 | −$1.27 |
+| USDPLN Above 4.1500 (28 Dec daily) | NO | 5 | 74.0c | $3.70 | 96c | LOSS | $0.00 | $0.07 | −$3.77 |
+| USDPLN Above 4.1600 (28 Dec daily) | NO | 6 | 77.0c | $4.62 | 100c | WIN | $6.00 | $0.07 | +$1.31 |
+| USDSGD Above 1.2980 (28 Dec daily) | YES | 3 | 77.0c | $2.31 | 97c | WIN | $3.00 | $0.04 | +$0.65 |
+| USDSGD Above 1.3000 (28 Dec daily) | NO | 8 | 58.0c | $4.64 | 89c | LOSS | $0.00 | $0.14 | −$4.78 |
+| USDSGD Above 1.3010 (28 Dec daily) | NO | 15 | 73.0c | $10.95 | 98c | LOSS | $0.00 | $0.21 | −$11.16 |
+| USDSGD Above 1.3020 (28 Dec daily) | NO | 10 | 86.0c | $8.60 | 100c | WIN | $10.00 | $0.08 | +$1.32 |
+| USDHKD Above 7.8355 (29 Dec daily) | NO | 64 | 7.0c | $4.48 | 16c | LOSS | $0.00 | $0.29 | −$4.77 |
+| USDIDR Above 18480.00 (29 Dec daily) | NO | 4 | 44.0c | $1.76 | 78c | WIN | $4.00 | $0.07 | +$2.17 |
+| USDMYR Above 4.1550 (29 Dec daily) | NO | 40 | 11.0c | $4.40 | 31c | LOSS | $0.00 | $0.27 | −$4.67 |
+| USDPHP Above 64.3500 (29 Dec daily) | NO | 17 | 28.0c | $4.76 | 40c | WIN | $17.00 | $0.24 | +$12.00 |
+| USDTRY Above 51.6200 (29 Dec daily) | NO | 67 | 7.0c | $4.69 | 18c | LOSS | $0.00 | $0.31 | −$5.00 |
+| USDMYR Above 4.1400 (30 Dec daily) | NO | 18 | 8.0c | $1.44 | 24c | LOSS | $0.00 | $0.09 | −$1.53 |
+| USDMYR Above 4.1700 (30 Dec daily) | YES | 9 | 21.0c | $1.89 | 40c | WIN | $9.00 | $0.10 | +$7.01 |
+| USDMYR Above 4.1750 (30 Dec daily) | YES | 50 | 5.0c | $2.50 | 16c | LOSS | $0.00 | $0.17 | −$2.67 |
+| USDMYR Above 4.1800 (30 Dec daily) | YES | 28 | 6.0c | $1.68 | 21c | LOSS | $0.00 | $0.11 | −$1.79 |
+| USDPHP Above 64.1000 (30 Dec daily) | NO | 22 | 21.0c | $4.62 | 36c | LOSS | $0.00 | $0.26 | −$4.88 |
+| USDTRY Above 51.7200 (30 Dec daily) | NO | 9 | 34.7c | $3.12 | 59c | LOSS | $0.00 | $0.14 | −$3.26 |
+| USDTRY Above 51.7800 (30 Dec daily) | NO | 7 | 64.0c | $4.48 | 94c | WIN | $7.00 | $0.11 | +$2.41 |
+| AUDUSD Above 0.645 (31 Dec weekly) | YES | 9 | 72.4c | $6.52 | 85c | WIN | $9.00 | $0.13 | +$2.35 |
+| AUDUSD Above 0.655 (31 Dec weekly) | NO | 11 | 72.0c | $7.92 | 85c | WIN | $11.00 | $0.16 | +$2.92 |
+| AUDUSD Above 0.657 (31 Dec weekly) | NO | 16 | 79.0c | $12.64 | 93c | WIN | $16.00 | $0.19 | +$3.17 |
+| EURUSD Above 1.079 (31 Dec weekly) | NO | 4 | 92.0c | $3.68 | 97c | WIN | $4.00 | $0.02 | +$0.30 |
+| USDCAD Above 1.427 (31 Dec weekly) | YES | 7 | 81.0c | $5.67 | 92c | WIN | $7.00 | $0.08 | +$1.25 |
+| USDCAD Above 1.439 (31 Dec weekly) | NO | 5 | 67.0c | $3.35 | 77c | LOSS | $0.00 | $0.08 | −$3.43 |
+| **Total** | | | | **$129.85** | | **14W / 15L** | **$121.00** | **$3.93** | **−$12.78** |
 
-Settled Yes at 1.4347. The contract's observation time fell on Christmas Day,
-when the settlement feed is shut, and Kalshi settled on the feed's last price
+### By settlement day
+
+| Settlement | Positions | W/L | Deployed | Payout | Fees | Net |
+|---|---|---|---|---|---|---|
+| 25 Dec | 1 | 1/0 | $4.75 | $5.00 | $0.02 | +$0.23 |
+| 28 Dec | 10 | 4/6 | $45.50 | $32.00 | $1.11 | −$14.61 |
+| 29 Dec | 5 | 2/3 | $20.09 | $21.00 | $1.18 | −$0.27 |
+| 30 Dec | 7 | 2/5 | $19.73 | $16.00 | $0.99 | −$4.72 |
+| 31 Dec | 6 | 5/1 | $39.78 | $47.00 | $0.64 | +$6.58 |
+
+### By kind of ladder
+
+| | Positions | W/L | Deployed | Net | Pairs |
+|---|---|---|---|---|---|
+| Weekly ladders | 7 | 6/1 | $44.53 | +$6.81 | AUDUSD, EURUSD, USDCAD |
+| Daily ladders | 22 | 8/14 | $85.32 | −$19.60 | USDHKD, USDIDR, USDMYR, USDPHP, USDPLN, USDSGD, USDTRY |
+
+The first position, USDCAD above 1.433, settled Yes at 1.4347. Its observation time fell on
+Christmas Day, when the settlement feed is shut, and Kalshi settled on the feed's last price
 before the close, as its rules state.
 
 ## Cumulative record
@@ -198,5 +244,5 @@ before the close, as its rules state.
 |---|---|---|---|---|---|---|
 | 1 | 2026-09-25 | $54.62 | $75.00 | $1.72 | **+$18.65** | 3/8 (38%) |
 | 2 | 2026-09-28 | $45.45 | $115.00 | $2.17 | **+$67.38** | 2/5 (40%) |
-| 3, automated | 2026-12-25 | $4.75 | $5.00 | $0.02 | **+$0.23** | 1/1 |
-| **Total** | | **$104.82** | **$195.00** | **$3.90** | **+$86.27** | **6/14 (43%)** |
+| 3, automated | 2026-12-25 to 2026-12-31 | $129.85 | $121.00 | $3.93 | **−$12.78** | 14/29 (48%) |
+| **Total** | | **$229.92** | **$311.00** | **$7.82** | **+$73.25** | **19/42 (45%)** |
