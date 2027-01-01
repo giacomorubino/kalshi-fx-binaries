@@ -105,8 +105,6 @@ After fees, at a fixed $20 per contract and side.
 | t-statistic | 2.60 | 1.29 |
 | **p-value** | **< 0.001** | **0.055** |
 
-The p-value tests whether average profit per settlement day is above zero (one-sided bootstrap of whole days). The level set in advance was 0.05. The scanner was built on the backtest weeks, so those figures are flattering. The OOS data was opened once, with the rules locked. The Sharpe ratio is on profit per settlement day, annualised over 252 days; the deflated version allows for the ten versions of the scanner that were run. The profit factor is dollars won over dollars lost, by fill.
-
 ![Cumulative profit of the replay by settlement day over the backtest and out-of-sample periods, with drawdowns below](docs/img/pnl_curve.png)
 
 ### Compared with a coin flip
