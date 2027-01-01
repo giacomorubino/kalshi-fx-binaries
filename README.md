@@ -96,7 +96,7 @@ each period.
 | Profit per day, 95% lower bound | +$107.02 | -$0.78 |
 | **Sharpe ratio** | **6.78** | **3.33** |
 | Sharpe, 95% range | 4.79 to 9.49 | -1.34 to 6.78 |
-| Deflated Sharpe: chance the true Sharpe is above zero | 100% | 88% |
+| Deflated Sharpe | 100% | 88% |
 | **Maximum drawdown** | **-$148** | **-$262** |
 | Profit factor | 1.71 | 1.63 |
 | Win rate, fills | 58.9% | 71.9% |
