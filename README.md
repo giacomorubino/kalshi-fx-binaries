@@ -55,67 +55,102 @@ Regenerate with `python scripts/pnl.py`. Position-level detail is in
 [`PNL.md`](PNL.md); every order, including the ones that never filled, is in
 [`TRADE_LOG.md`](TRADE_LOG.md).
 
-## Backtest
+## Performance
 
-Fourteen settled positions cannot prove an edge. So the scanner was tested against history:
-every Kalshi FX order book since September 2026 (150 million book changes, bought from a data
-vendor) and LSEG spot and option quotes minute by minute.
+Fourteen settled positions cannot show an edge, so the scanner was replayed against history: every Kalshi
+FX order book from September to December 2026, bought from a data vendor, with LSEG spot and option quotes
+minute by minute. The replay runs the live scanner's own code every quarter of an hour and fills its orders
+against the recorded order book a minute later, at the size shown and with fees as charged.
 
-**How it was kept honest**
+| The test in numbers | |
+|---|---:|
+| Settlement days | 75 (37 backtest, 38 out-of-sample) |
+| Weeks | 16 |
+| Currency pairs | 12 |
+| Ladders (one pair at one settlement time) | 901 |
+| Scans priced (one ladder at one quarter-hour) | 98,695 |
+| Contract prices evaluated | 2,218,136 |
+| Order book changes in the recorded history | 150 million |
+| Orders sent, and filled | 9,203 and 4,614 |
 
-- The tests, their order and their pass marks were written down and committed before any
-  result existed ([`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)). Later changes are dated
-  amendments that say what was known when they were made.
-- The scanner was frozen first (git tag `backtest-v1`). The replay runs that code, not a copy
-  of it, and at each moment sees only what was known then.
-- Orders are filled against the recorded book a minute after the scan, displayed size only,
-  with fees as charged. The fill simulator reproduces 15 of 15 real fills to the cent.
-- The history is split in two: the development half (8 September to 29 October) and the
-  holdout (1 November to 25 December), which stayed sealed and was then opened once.
-  Everything below is the development half unless it says holdout.
-- Every run is logged, including the tests that failed and a run that was thrown away.
+After fees, at a fixed $20 per contract and side.
 
-**Results on the development period and the holdout**
+| | Backtest | Out-of-sample (OOS) |
+|---|---:|---:|
+| Period | 8 Sep - 29 Oct 2026 | 1 Nov - 25 Dec 2026 |
+| Settlement days | 37 | 38 |
+| Ladders | 430 | 471 |
+| Contract prices evaluated | 1,039,059 | 1,179,077 |
+| Orders sent | 7,651 | 1,552 |
+| Fills | 3,995 | 619 |
+| Contracts bought | 102,959 | 19,441 |
+| Dollars paid, fees included | $37,096 | $8,388 |
+| Fees | $1,110 | $223 |
+| **Profit** | **+$9,086** | **+$1,555** |
+| **Return on dollars paid** | **+24.5%** | **+18.5%** |
+| Profit per settlement day | +$245.56 | +$40.93 |
+| Profit per day, 95% lower bound | +$107.02 | -$0.78 |
+| **Sharpe ratio** | **6.78** | **3.33** |
+| Sharpe, 95% range | 4.79 to 9.49 | -1.34 to 6.78 |
+| Deflated Sharpe: chance the true Sharpe is above zero | 100% | 88% |
+| **Maximum drawdown** | **-$148** | **-$262** |
+| Profit factor | 1.71 | 1.63 |
+| Win rate, fills | 58.9% | 71.9% |
+| Settlement days up and down | 26 and 11 | 20 and 15 |
+| Weeks up | 8 of 8 | 4 of 8 |
+| Best day's share of profit | 25% | 73% |
+| Edge realised over edge expected | 0.85 | 0.79 |
+| Profit on offers a real trader also took | +$2,878 on $18,480 | -$29 on $3,127 |
+| $100 account at live sizing ends at | $770 | $227 |
+| t-statistic | 2.60 | 1.29 |
+| **p-value** | **< 0.001** | **0.055** |
 
-| Test | Question | Result |
-|---|---|---|
-| 1B | Is the model a better forecaster than Kalshi's price? | **Pass**, by a small margin against quotes someone could trade on |
-| 2 | Would the scanner have made money? | **+$9,086 on $37,096 paid (+24.5%)** at a fixed $20 a contract: 3,995 fills, 26 settlement days up and 11 down |
-| 2, holdout | Did it also make money on weeks the code never saw? | **+$1,555 on $8,388 paid (+18.5%)** at a fixed $20 a contract: 619 fills |
+The p-value tests whether average profit per settlement day is above zero (one-sided bootstrap of whole days). The level set in advance was 0.05. The scanner was built on the backtest weeks, so those figures are flattering. The OOS data was opened once, with the rules locked. The Sharpe ratio is on profit per settlement day, annualised over 252 days; the deflated version allows for the ten versions of the scanner that were run. The profit factor is dollars won over dollars lost, by fill.
 
-**Benchmarks: would anyone have made this?** Each is run under the same conditions as the
-scanner.
+![Cumulative profit of the replay by settlement day over the backtest and out-of-sample periods, with drawdowns below](docs/img/pnl_curve.png)
 
-- *Buy the favourites* (every contract offered at 60c to 95c, no model): lost 25%, or 12.5%
-  using only tight quotes. The profit is not the usual underpricing of likely outcomes.
-- *Same trades, side chosen by a coin*: lost 8% on average. The scanner beat all 1,000 coins,
-  so the model is choosing the right side, not just finding loose quotes.
-- *Placebos*: fed day-old data, or another currency pair's moves, the model loses to Kalshi's
-  own price. Its advantage comes from the information.
+### Compared with a coin flip
 
-**Fluke checks: is it luck?**
+Each of 10,000 coin-flip traders makes the scanner's trades at the same moments, in the same contracts and sizes, but picks Yes or No by the toss of a coin and pays whatever that side was offered at. That leaves the timing and the choice of contract and takes away the model's choice of side. A second benchmark needs no model at all: buy every favourite, a contract offered at 60c to 95c.
 
-- *Resampling settlement days* 5,000 times: 95% of the resampled averages stay above +$107 a
-  day, against +$246 in the real record. Whole days are drawn, never single trades, because
-  trades settling on one day share one market move.
-- *Sign-flip*: turning each day's profit into a loss at random matches the real record in at
-  most 2 of 5,000 tries.
-- *Days shuffled*: settling each day's trades on another day's market moves leaves the profit
-  where it was. It comes from a standing difference between Kalshi's prices and the model's,
-  not from catching particular moves.
-- *Ten versions fixed in advance* (different volatility inputs, minimum edges, order delays):
-  all ten made money, and an order arriving five minutes late keeps 91% of the profit. The
-  result is reported with the standard corrections for trying several versions (deflated
-  Sharpe ratio, probability of backtest overfitting).
-- *Real traders*: across the 38,079 trades actually recorded in these ladders, buyers of
-  contracts priced 10c to 50c made 14% to 15% and buyers of contracts at 70c to 90c lost 7%.
-  The mispricing the scanner trades shows up in other people's results too.
+| Profit per dollar paid, after fees | Backtest | Out-of-sample |
+|---|---:|---:|
+| Scanner | +24.5% | +18.5% |
+| Average coin flip | -8.2% | -8.5% |
+| Best of 10,000 coin flips | -1.6% | +7.7% |
+| **Coin flips beaten** | **100.00%** | **100.00%** |
+| p-value | < 0.0001 | < 0.0001 |
+| Buying the favourites | -25.0% | -17.0% |
+| Scanner ahead of the favourites, points | 49.5 (41.0 to 58.3) | 35.6 (16.5 to 53.0) |
 
-**Limits.** These are the weeks the code was built on. Weekly ladders carry most of the
-profit, the opportunity shrank through October, and the replay buys more than could really be
-bought in the thinnest pairs. Whether it holds is what the holdout is for. The full
-account, including how far to trust each number, is in
-[`docs/BACKTEST_RESULTS.md`](docs/BACKTEST_RESULTS.md).
+![Distribution of 10,000 coin-flip traders with the scanner and the favourites marked, for the backtest and out-of-sample periods](docs/img/coin_flip.png)
+
+### Monte Carlo
+
+Each of 10,000 runs per period redraws that period's settlement days at random, with replacement, and adds them up. A run can miss the best day or draw it twice, so the spread shows how much of the result rests on a few days.
+
+| One period, simulated | Backtest edge | OOS edge |
+|---|---:|---:|
+| **Runs ending in profit** | **100.0%** | **94.2%** |
+| Median run | +$8,836 | +$1,420 |
+| Average run | +$9,121 | +$1,550 |
+| 5th to 95th percentile | +$3,876 to +$15,228 | -$46 to +$3,782 |
+| Runs behind at some point | 37% | 70% |
+
+![Monte Carlo of replay profit over one period, for the backtest edge and the out-of-sample edge](docs/img/monte_carlo.png)
+
+### Week by week
+
+![Profit and dollars paid by settlement week over the backtest and out-of-sample periods](docs/img/weekly.png)
+
+### How it was tested
+
+- The tests, their order and their pass marks were written down and committed before any result existed ([`docs/TEST_PLAN.md`](docs/TEST_PLAN.md)). Later changes are dated amendments that say what was known when they were made.
+- The scanner was frozen first (git tag `backtest-v1`). The replay runs that code, not a copy of it, and at each moment sees only what was known then.
+- The fill simulator reproduces 15 of 15 real fills to the cent.
+- The history is split in two. The scanner was built on the backtest weeks. The OOS weeks stayed sealed until every test for them was fixed in writing ([`docs/HOLDOUT_PROTOCOL.md`](docs/HOLDOUT_PROTOCOL.md)) and were then opened once.
+- Every run is logged, including the tests that failed and a run that was thrown away ([`docs/BACKTEST_RESULTS.md`](docs/BACKTEST_RESULTS.md)).
+- `scripts/readme_stats.py` and `scripts/readme_plots.py` rebuild every number and chart in this section.
 
 ## How it works
 
@@ -169,6 +204,7 @@ The full design, its rules and its known gaps are in
 | `scripts/lseg_history.py`, `src/lseg_store.py` | LSEG spot and option quotes, minute by minute, and a reader that returns them as the scanner would have seen them at any past moment |
 | `src/kac_store.py`, `src/kalshi_book.py` | Reading the store: a ladder or a full book at any past moment, and the fill an order of a given size would have got |
 | `src/kalshi_client.py` | RSA-PSS authenticated API client |
+| `scripts/readme_stats.py`, `scripts/readme_plots.py`, `results/`, `docs/img/` | The numbers and charts of the Performance section above, and the derived daily results they are drawn from |
 | `tests/` | Pricer checks against Bloomberg reference prices; sizing, tier, feed-hours, order-rule, order book replay and store-build checks |
 | `data/` | Fills, settlements and recorded order books |
 
