@@ -59,7 +59,16 @@
    "dollars": 18616.0805,
    "profit": 6207.9195
   },
+  "capital": {
+   "stake": 20.0,
+   "starting_bankroll": null,
+   "reinvested": false,
+   "peak_at_work": 6692.810500000004,
+   "peak_at": "2026-09-25 13:46:00",
+   "most_paid_for_one_day": 6776.2784
+  },
   "live_sizing": {
+   "starts_at": 100.0,
    "fills": 532,
    "dollars": 2999.9626,
    "profit": 670.0374,
@@ -164,7 +173,16 @@
    "dollars": 5260.915999999999,
    "profit": 1584.0839999999998
   },
+  "capital": {
+   "stake": 20.0,
+   "starting_bankroll": null,
+   "reinvested": false,
+   "peak_at_work": 1660.7772999999997,
+   "peak_at": "2026-11-06 19:31:00",
+   "most_paid_for_one_day": 1711.1129
+  },
   "live_sizing": {
+   "starts_at": 100.0,
    "fills": 311,
    "dollars": 1206.2033000000001,
    "profit": 126.79669999999999,

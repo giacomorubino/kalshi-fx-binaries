@@ -71,6 +71,10 @@ def one(key, period):
     up, dn = x[x > 0], x[x < 0]
     fp = base.pnl.values
     tl = taken_later(base, period)
+    # money at work: a fill's dollars are out from the fill until its ladder settles. The flat stake has no bankroll behind it
+    flow = pd.concat([pd.Series(base.out.values, index=pd.to_datetime(base.fill_t, utc=True).values),
+                      pd.Series(-base.out.values, index=pd.to_datetime(base.eff, utc=True).values)])
+    at_work = flow.groupby(level=0).sum().sort_index().cumsum()
 
     # ---- benchmarks: buy the favourites, and the same trades with the side chosen by a coin
     bm = {}
@@ -125,7 +129,10 @@ def one(key, period):
         expected_profit=float(e.sum()), realised_over_expected=float(x.sum() / e.sum()),
         taken_later=dict(fills=int(tl.sum()), dollars=float(base.out[tl].sum()), profit=float(base.pnl[tl].sum())),
         never_taken=dict(fills=int((~tl).sum()), dollars=float(base.out[~tl].sum()), profit=float(base.pnl[~tl].sum())),
-        live_sizing=dict(fills=int(len(live)), dollars=float(live.out.sum()), profit=float(live.pnl.sum()), ends_at=float(100 + live.pnl.sum())),
+        capital=dict(stake=float(P.STAKE), starting_bankroll=None, reinvested=False, peak_at_work=float(at_work.max()),
+                     peak_at=str(at_work.idxmax()), most_paid_for_one_day=float(dol.max())),
+        live_sizing=dict(starts_at=float(P.START), fills=int(len(live)), dollars=float(live.out.sum()), profit=float(live.pnl.sum()),
+                         ends_at=float(P.START + live.pnl.sum())),
         favourites=bm["fav"], favourites_tight=bm["fav_tight"],
         coin=dict(coins=COINS, scanner=mine, mean=float(per.mean()), p5=float(np.quantile(per, .05)), p95=float(np.quantile(per, .95)),
                   best=float(per.max()), beaten=float((per < mine).mean()), p=float((per >= mine).mean()), beaten_first_1000=float((per[:1000] < mine).mean())),
