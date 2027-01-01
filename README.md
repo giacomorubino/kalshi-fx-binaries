@@ -73,7 +73,10 @@ against the recorded order book a minute later, at the size shown and with fees 
 | Order book changes in the recorded history | 150 million |
 | Orders sent, and filled | 9,203 and 4,614 |
 
-After fees, at a fixed $20 per contract and side.
+After fees, at a flat stake. Each order is for up to $20 per contract and side and profit is not reinvested, so these figures have no
+starting bankroll and no account limit behind them. The most money at work at one time was $6,693 in the backtest and $1,661
+out-of-sample. One row of the table runs the scanner with the live account's sizing and caps instead, from a starting bankroll of $100 in
+each period.
 
 | | Backtest | Out-of-sample (OOS) |
 |---|---:|---:|
@@ -85,6 +88,7 @@ After fees, at a fixed $20 per contract and side.
 | Fills | 3,995 | 619 |
 | Contracts bought | 102,959 | 19,441 |
 | Dollars paid, fees included | $37,096 | $8,388 |
+| Most money at work at one time | $6,693 | $1,661 |
 | Fees | $1,110 | $223 |
 | **Profit** | **+$9,086** | **+$1,555** |
 | **Return on dollars paid** | **+24.5%** | **+18.5%** |
@@ -101,7 +105,7 @@ After fees, at a fixed $20 per contract and side.
 | Best day's share of profit | 25% | 73% |
 | Edge realised over edge expected | 0.85 | 0.79 |
 | Profit on offers a real trader also took | +$2,878 on $18,480 | -$29 on $3,127 |
-| $100 account at live sizing ends at | $770 | $227 |
+| Starting bankroll of $100 at live sizing and caps ends at | $770 | $227 |
 | t-statistic | 2.60 | 1.29 |
 | **p-value** | **< 0.001** | **0.055** |
 
