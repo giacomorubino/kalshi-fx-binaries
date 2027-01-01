@@ -43,7 +43,7 @@ def pnl():
     # the curve starts at zero the day before the first settlement; the two periods meet on 1 November, the first day of the out-of-sample period
     cut = np.datetime64("2026-11-01"); x = np.r_[d.date.to_numpy()[:1] - np.timedelta64(1, "D"), d.date.to_numpy()[:j], cut, d.date.to_numpy()[j:]].astype("datetime64[ns]")
     eq = np.r_[0., d.cumulative.to_numpy()[:j], d.cumulative.to_numpy()[j - 1], d.cumulative.to_numpy()[j:]]; dd = eq - np.maximum.accumulate(eq); j += 1
-    h = 6.6; f, top = sheet(h, "Kalshi FX scanner, cumulative profit of the replay", "By settlement day, after fees, at a fixed \\$20 per contract and side. Out-of-sample data was held back and opened once, after the rules were locked."); g = f.add_gridspec(2, 1, height_ratios=[3.1, 1], hspace=.05, left=.018, right=.925, top=top, bottom=.062); a = f.add_subplot(g[0]); b = f.add_subplot(g[1], sharex=a)
+    h = 6.6; f, top = sheet(h, "Kalshi FX scanner, cumulative profit of the replay", "Flat stake: up to \\$20 per contract and side, no starting bankroll, profit not reinvested. By settlement day, after fees."); g = f.add_gridspec(2, 1, height_ratios=[3.1, 1], hspace=.05, left=.018, right=.925, top=top, bottom=.062); a = f.add_subplot(g[0]); b = f.add_subplot(g[1], sharex=a)
     a.set_ylim(-600, 12400); b.set_ylim(-330, 26)
     for ax, y, base in ((a, eq, -600), (b, dd, None)):
         for s, col in ((slice(0, j + 1), BLUE), (slice(j, None), ORANGE)):
@@ -53,12 +53,12 @@ def pnl():
         ax.axvline(x[j], color=WHITE, lw=.9, zorder=5)
     right(a, usd); right(b, usd); a.set_yticks(range(0, 12001, 2000)); b.set_yticks([0, -100, -200, -300]); a.set_xlim(x[0], x[-1] + np.timedelta64(2, "D")); plt.setp(a.get_xticklabels(), visible=False); a.spines["bottom"].set_visible(False)
     a.annotate("Backtest", (x[j], 12130), xytext=(-9, 0), textcoords="offset points", ha="right", va="top", color=WHITE, weight=600); a.annotate("Out-of-sample", (x[j], 12130), xytext=(9, 0), textcoords="offset points", ha="left", va="top", color=WHITE, weight=600)
-    B, O = S["backtest"], S["oos"]; legend(a, [("Backtest", f"{sgn(B['profit'])}   {100*B['per_dollar']:+.1f}% on dollars paid", BLUE), ("Out-of-sample", f"{sgn(O['profit'])}   {100*O['per_dollar']:+.1f}% on dollars paid", ORANGE)]); tag(a, eq[-1], usd(eq[-1]), ORANGE)
+    B, O = S["backtest"], S["oos"]; legend(a, [("Backtest", f"{sgn(B['profit'])}   {100*B['per_dollar']:+.1f}% on dollars paid", BLUE), ("Out-of-sample", f"{sgn(O['profit'])}   {100*O['per_dollar']:+.1f}% on dollars paid", ORANGE), ("Most money at work at one time", f"{usd(B['capital']['peak_at_work'])} and {usd(O['capital']['peak_at_work'])}".replace("$", "\\$"), WHITE)]); tag(a, eq[-1], usd(eq[-1]), ORANGE)
     [t.set_visible(False) for t, y in zip(a.get_yticklabels(), a.get_yticks()) if abs(y - eq[-1]) < 700]
     b.text(.009, .1, "Drawdown", transform=b.transAxes, color=TXT, fontsize=10.5, zorder=8); tk = pd.to_datetime(["2026-09-15", "2026-10-01", "2026-10-15", "2026-11-01", "2026-11-15", "2026-12-01", "2026-12-15"]); b.set_xticks(tk, [f"{d.day} {d:%b}" for d in tk]); save(f, "pnl_curve.png")
 
 def monte():
-    S = J(); h = 7.4; f, top = sheet(h, "Kalshi FX scanner, Monte Carlo of replay profit", "10,000 simulated runs for each period. A run redraws that period's settlement days at random, so it can miss the best day or draw it twice."); g = f.add_gridspec(2, 1, hspace=.13, left=.018, right=.915, top=top, bottom=.058)
+    S = J(); h = 7.4; f, top = sheet(h, "Kalshi FX scanner, Monte Carlo of replay profit", "10,000 runs per period at the flat \\$20 stake, no starting bankroll. A run redraws the period's settlement days at random."); g = f.add_gridspec(2, 1, hspace=.13, left=.018, right=.915, top=top, bottom=.058)
     for k, (key, n, col, lim, ticks) in enumerate((("backtest", "Backtest edge", BLUE, (-3200, 19800), range(0, 15001, 5000)), ("oos", "Out-of-sample edge", ORANGE, (-1050, 6500), range(0, 6001, 2000)))):
         d = pd.read_csv(RES / f"perf_mc_{key}.csv"); a = f.add_subplot(g[k]); x = d.day; n_ = int(x.iloc[-1]); [a.plot(x, d[f"run{i}"], color=WHITE, lw=.5, alpha=.16, zorder=2.5) for i in range(1, 41)]
         a.fill_between(x, d.p5, d.p95, color=col, alpha=.16, lw=0, zorder=2); a.fill_between(x, d.p25, d.p75, color=col, alpha=.30, lw=0, zorder=2.2); a.axhline(0, color=DIM, lw=.9, zorder=3); a.plot(x, d["mean"], color=GREEN, zorder=5); a.plot(x, d.p50, color=WHITE, lw=2, zorder=6)
@@ -83,7 +83,7 @@ def coin():
 
 def weeks():
     w = pd.read_csv(RES / "perf_weeks.csv", parse_dates=["week"]); S = J(); n = len(w); x = np.arange(n); col = np.where(w.period == "oos", ORANGE, BLUE); j = int((w.period == "backtest").sum())
-    h = 6.0; f, top = sheet(h, "Kalshi FX scanner, profit and dollars paid by settlement week", "Replay at a fixed \\$20 per contract and side, after fees. Each bar is one week of settlements, labelled by its Monday."); g = f.add_gridspec(2, 1, height_ratios=[2.2, 1], hspace=.05, left=.018, right=.925, top=top, bottom=.07); a = f.add_subplot(g[0]); b = f.add_subplot(g[1], sharex=a)
+    h = 6.0; f, top = sheet(h, "Kalshi FX scanner, profit and dollars paid by settlement week", "Flat stake of up to \\$20 per contract and side, no starting bankroll, after fees. Each bar is one week of settlements."); g = f.add_gridspec(2, 1, height_ratios=[2.2, 1], hspace=.05, left=.018, right=.925, top=top, bottom=.07); a = f.add_subplot(g[0]); b = f.add_subplot(g[1], sharex=a)
     a.bar(x, w.profit, width=.62, color=col, lw=0, zorder=3); a.axhline(0, color=DIM, lw=.9, zorder=4); b.bar(x, w.dollars, width=.62, color=col, alpha=.55, lw=0, zorder=3)
     for ax in (a, b): ax.axvline(j - .5, color=WHITE, lw=.9, zorder=5)
     right(a, usd); right(b, kay); a.set_ylim(-420, 3250); a.set_yticks(range(0, 3001, 1000)); b.set_ylim(0, 10800); b.set_yticks([0, 4000, 8000]); a.set_xlim(-.6, n - .4); plt.setp(a.get_xticklabels(), visible=False); a.spines["bottom"].set_visible(False); a.grid(axis="x", visible=False); b.grid(axis="x", visible=False)
